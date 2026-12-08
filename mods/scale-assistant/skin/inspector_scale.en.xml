@@ -1,31 +1,33 @@
-<Space height="4" attach="left right"/>
 <using controller="object://StudioOneModFramework">
-  <define title="Scale Guide" param="followScale" tooltip="Follow active reference scale on grid &amp; keyboard (chromatic mouse input stays free)" type="CheckBox">
-    <View name="skin://hostapp/Shared/MutableEditorProperty" width="182" attach="left right"/>
-  </define>
-  <define title="Root Marker" param="rootMark" tooltip="Show root key left-edge marker independently of Scale Guide" type="CheckBox">
-    <View name="skin://hostapp/Shared/MutableEditorProperty" width="182" attach="left right"/>
-  </define>
-  <define title="Out-of-Scale" param="outOfScaleAlert" tooltip="Highlight MIDI notes outside the active reference scale" type="CheckBox">
-    <View name="skin://hostapp/Shared/MutableEditorProperty" width="182" attach="left right"/>
-  </define>
-  <define title="Key Degrees" param="scaleDegreesEnabled" tooltip="Show movable-do scale degrees on piano keys (configure 1-7 or I-VII in Editing Options)" type="CheckBox">
-    <View name="skin://hostapp/Shared/MutableEditorProperty" width="182" attach="left right"/>
-  </define>
-  <Horizontal width="182" attach="left right" margin="0" spacing="0">
-    <Space width="4"/>
-    <Label title="Source" width="56" height="25" style="skin://hostapp/Shared/LabelNorm"/>
-    <SelectBox name="scaleSource" tooltip="Reference scale source: Host Scale, Locked Scale, or Chord Track" height="25" style="skin://hostapp/Shared/SelectBoxNorm" attach="left right"/>
-  </Horizontal>
-  <ImageView image="skin://hostapp/Shared/SectionEditorDividerH" height="2" attach="left right"/>
-  <Variant name="isCustomScaleMode" width="182" attach="left right vfit">
+  <Variant name="modEnabled_scale_assistant" width="182" attach="left right vfit">
     <Null/>
-    <Vertical width="182" margin="0" spacing="0" attach="left right vfit">
-      <Horizontal width="182" attach="left right" margin="0" spacing="0">
-        <SelectBox name="customRoot" tooltip="Locked Reference Root" width="50" height="25" style="skin://hostapp/Shared/SelectBoxNorm"/>
-        <SelectBox name="customScale" tooltip="Locked Reference Scale" height="25" style="skin://hostapp/Shared/SelectBoxNorm" attach="left right"/>
-      </Horizontal>
+    <Vertical width="182" margin="0" spacing="0" attach="left right vfit" options="unifysizes">
       <ImageView image="skin://hostapp/Shared/SectionEditorDividerH" height="2" attach="left right"/>
+      <define title="Scale Guide" param="followScale" tooltip="Follow active reference scale on grid &amp; keyboard (chromatic mouse input stays free)" type="CheckBox">
+        <View name="skin://hostapp/Shared/MutableEditorProperty" width="182" attach="left right"/>
+      </define>
+      <define title="Root Marker" param="rootMark" tooltip="Show root key left-edge marker independently of Scale Guide" type="CheckBox">
+        <View name="skin://hostapp/Shared/MutableEditorProperty" width="182" attach="left right"/>
+      </define>
+      <define title="Out-of-Scale" param="outOfScaleAlert" tooltip="Highlight MIDI notes outside the active reference scale" type="CheckBox">
+        <View name="skin://hostapp/Shared/MutableEditorProperty" width="182" attach="left right"/>
+      </define>
+      <define title="Key Degrees" param="scaleDegreesEnabled" tooltip="Show movable-do scale degrees on piano keys (configure 1-7 or I-VII in Editing Options)" type="CheckBox">
+        <View name="skin://hostapp/Shared/MutableEditorProperty" width="182" attach="left right"/>
+      </define>
+      <define title="Source" param="scaleSource" tooltip="Reference scale source: Host Scale, Locked Scale, or Chord Track" type="SelectBox">
+        <View name="skin://hostapp/Shared/MutableEditorProperty" width="182" attach="left right"/>
+      </define>
+      <Variant name="isCustomScaleMode" width="182" attach="left right vfit">
+        <Null/>
+        <Vertical width="182" margin="0" spacing="0" attach="left right vfit">
+          <Horizontal width="182" attach="left right" margin="0" spacing="0">
+            <SelectBox name="customRoot" tooltip="Locked Reference Root" width="50" height="25" style="skin://hostapp/Shared/SelectBoxNorm" attach="left"/>
+            <SelectBox name="customScale" tooltip="Locked Reference Scale" height="25" style="skin://hostapp/Shared/SelectBoxNorm" attach="left right"/>
+          </Horizontal>
+          <ImageView image="skin://hostapp/Shared/SectionEditorDividerH" height="2" attach="left right"/>
+        </Vertical>
+      </Variant>
     </Vertical>
   </Variant>
 </using>

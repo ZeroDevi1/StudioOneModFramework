@@ -197,22 +197,47 @@
       <Line start="15,4" end="15,13" Pen.color="@Main.LabelColorPrimary" Pen.width="2"/>
       <Triangle point1="15,17" point2="19,12" point3="11,12" style="fill" Brush.color="@Main.LabelColorPrimary"/>
     </Shape>
-    <!-- 轨表顶栏 16x16 极简纯色图标（对齐原生 TrackListIconWhite / LockButtonIcon 线条粗细） -->
+    <!-- 轨表顶栏 16x16 极简矢量图标（对齐原生 TrackListIconWhite / LockButtonIcon 线条粗细与留白） -->
     <Shape name="SomfTlEditModeShape" size="0,0,16,16">
-      <Rectangle size="2,2,12,3" style="stroke" Pen.color="@Main.LabelColorSecondary" Pen.width="1"/>
-      <Rectangle size="2,7,12,3" style="fill" Brush.color="@Main.LabelColorPrimary"/>
-      <Rectangle size="2,12,12,3" style="stroke" Pen.color="@Main.LabelColorSecondary" Pen.width="1"/>
+      <Rectangle size="2,2,12,2" style="fill" Brush.color="@Main.LabelColorSecondary"/>
+      <Rectangle size="2,6,12,4" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Rectangle size="2,12,12,2" style="fill" Brush.color="@Main.LabelColorSecondary"/>
     </Shape>
     <Shape name="SomfTlIsolateShape" size="0,0,16,16">
-      <Ellipse size="3,3,10,10" style="stroke" Pen.color="@Main.LabelColorPrimary" Pen.width="1"/>
+      <Ellipse size="2,2,12,12" style="stroke" Pen.color="@Main.LabelColorSecondary" Pen.width="1"/>
       <Ellipse size="6,6,4,4" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+    </Shape>
+
+    <!-- 轨表面板与顶栏原生主题背景（直绑 @Main.*，避免跨皮肤 colorize 退化为纯白与文字反色） -->
+    <Shape name="SomfTrackListPanelBgShape" style="scale">
+      <Rectangle size="0,0,100,100" style="fill" Brush.color="@Main.StandardBackgroundColorOuterLeft"/>
+    </Shape>
+    <Shape name="SomfTrackListHeadlineBgShape" style="scale">
+      <Rectangle size="0,0,100,31" style="fill" Brush.color="@Main.InspectorSectionHeadlineColor"/>
+    </Shape>
+    <Shape name="SomfTrackListGapShape" style="scale">
+      <Rectangle size="0,0,1,100" style="fill" Brush.color="@Main.SpecialZoneGapColor"/>
+    </Shape>
+    <Shape name="SomfTrackListDividerHShape" style="scale">
+      <Rectangle size="0,0,100,1" style="fill" Brush.color="@Main.SpecialZoneGapColor"/>
     </Shape>
   </CommonShapes>
 
   <CommonResources>
     <ShapeImage name="SomfTlEditModeIcon" url="SomfTlEditModeShape"/>
     <ShapeImage name="SomfTlIsolateIcon" url="SomfTlIsolateShape"/>
+    <ShapeImage name="SomfTrackListPanelBgImg" url="SomfTrackListPanelBgShape"/>
+    <ShapeImage name="SomfTrackListHeadlineBgImg" url="SomfTrackListHeadlineBgShape"/>
+    <ShapeImage name="SomfTrackListGapImg" url="SomfTrackListGapShape"/>
+    <ShapeImage name="SomfTrackListDividerHImg" url="SomfTrackListDividerHShape"/>
   </CommonResources>
+
+  <CommonStyles>
+    <Style name="SomfTrackListPanelStyle">
+      <Image name="background" image="SomfTrackListPanelBgImg"/>
+      <Color name="backcolor" color="@Main.StandardBackgroundColorOuterLeft"/>
+    </Style>
+  </CommonStyles>
 
   <CommonForms>
     <Form name="SomfRoundedCornersMask">
@@ -333,17 +358,17 @@
           </using>
 
           <Variant name="drumMode" width="182" options="invert" attach="left right vfit">
-            <Vertical margin="0" spacing="0" attach="left right vfit">
-              <Label title="Scale" size="4,0,-1,25" style="skin://hostapp/Shared/LabelNorm"/>
+            <Vertical margin="0" spacing="0" attach="left right vfit" options="unifysizes">
+              <Label title="Scale" size="4,0,-1,25" style="skin://hostapp/Shared/LabelNorm" attach="left right"/>
               <using controller="MusicalScale">
                 <Horizontal width="182" attach="left right" margin="0" spacing="0">
-                  <SelectBox name="rootNote" tooltip="Root" width="50" height="25" style="skin://hostapp/Shared/SelectBoxNorm"/>
+                  <SelectBox name="rootNote" tooltip="Root" width="50" height="25" style="skin://hostapp/Shared/SelectBoxNorm" attach="left"/>
                   <using controller="Presets">
                     <PopupBox name="PresetBrowser" height="25" options="nowheel" attach="left right">
                       <ComboBox editname="presetName" options="fittext hidefocus" style="skin://hostapp/Shared/SelectBoxNorm" attach="all"/>
                     </PopupBox>
                   </using>
-                  <CheckBox name="snap" style="skin://hostapp/Shared/CheckBoxNorm" width="25" height="25" options="hidefocus immediate" attach="right"/>
+                  <CheckBox name="snap" tooltip="Snap to Scale" style="skin://hostapp/Shared/CheckBoxNorm" width="25" height="25" options="hidefocus immediate" attach="right"/>
                 </Horizontal>
               </using>
               <!-- @SOMF_SLOT:music_editor_inspector.scale.en -->
@@ -407,11 +432,11 @@
           </using>
 
           <Variant name="drumMode" width="182" options="invert" attach="left right vfit">
-            <Vertical margin="0" spacing="0" attach="left right vfit">
-              <Label title="音阶" size="4,0,-1,25" style="skin://hostapp/Shared/LabelNorm"/>
+            <Vertical margin="0" spacing="0" attach="left right vfit" options="unifysizes">
+              <Label title="音阶" size="4,0,-1,25" style="skin://hostapp/Shared/LabelNorm" attach="left right"/>
               <using controller="MusicalScale">
                 <Horizontal width="182" attach="left right" margin="0" spacing="0">
-                  <SelectBox name="rootNote" tooltip="根音" width="50" height="25" style="skin://hostapp/Shared/SelectBoxNorm"/>
+                  <SelectBox name="rootNote" tooltip="根音" width="50" height="25" style="skin://hostapp/Shared/SelectBoxNorm" attach="left"/>
                   <using controller="Presets">
                     <PopupBox name="PresetBrowser" height="25" options="nowheel" attach="left right">
                       <ComboBox editname="presetName" options="fittext hidefocus" style="skin://hostapp/Shared/SelectBoxNorm" attach="all"/>
@@ -602,39 +627,43 @@
     </Zh>
   </Shell>
   <!-- 5. 音符编辑器左侧多轨轨表顶栏（紧挨原生轨表/锁定图标，32x30 纯图标位） -->
-  <Shell id="music_tracklist_header" target="Engine/MusicTrackListInspectorPanel" formName="SomfMusicTrackListInspectorPanel" formAttach="top bottom" variantAttach="all">
+  <Shell id="music_tracklist_header" target="Engine/MusicTrackListInspectorPanel" formName="SomfMusicTrackListInspectorPanel" formWidth="158" formSizeLimits="158,0,158,-1" formStyle="SomfTrackListPanelStyle" formAttach="top bottom" variantAttach="all">
     <En>
-      <Form name="SomfMusicTrackListInspectorPanelEn" sizelimits="158,0,158,-1" attach="top bottom" options="colorize" style="skin://hostapp/StandardBackgroundColorOuterLeft">
+      <Form name="SomfMusicTrackListInspectorPanelEn" width="158" sizelimits="158,0,158,-1" attach="all" style="SomfTrackListPanelStyle">
+        <ImageView image="SomfTrackListPanelBgImg" size="0,0,158,334" attach="all"/>
         <using controller="TrackListInspector">
           <Vertical margin="0" spacing="0" attach="all">
-            <ImageView size="0,0,157,31" style="skin://hostapp/Shared/InspectorSectionHeadline" attach="left right">
+            <ImageView image="SomfTrackListHeadlineBgImg" size="0,0,157,31" attach="left right">
               <Toggle size="0,0,32,30" name="trackListVisible" style="skin://hostapp/Shared/TopButtonSingle" icon="skin://hostapp/Shared/TrackListIconWhite" tooltip="Track List"/>
               <Toggle size="32,0,32,30" name="trackListLocked" style="skin://hostapp/Shared/TopButtonSingle" icon="skin://hostapp/Shared/LockButtonIcon.NoInvert" tooltip="Lock Track List"/>
               <!-- @SOMF_SLOT:music_tracklist_header.en -->
+              <ImageView image="SomfTrackListDividerHImg" size="0,30,157,1" attach="left right"/>
             </ImageView>
             <View width="157" height="303" attach="all">
-              <ListView name="tracks" size="1,1,154,301" attach="all fill" options="nodrag nofocus extendlastcolumn" scrolloptions="vertical small" style="skin://hostapp/Shared/MusicTrackListInspector.ListView"/>
+              <ListView name="tracks" size="1,1,155,301" attach="all fill" options="nodrag nofocus extendlastcolumn" scrolloptions="vertical autohidev small" style="skin://hostapp/Shared/MusicTrackListInspector.ListView"/>
             </View>
           </Vertical>
         </using>
-        <ImageView style="skin://hostapp/SpecialZoneGapColor" options="colorize" size="157,0,1,333" attach="right top bottom"/>
+        <ImageView image="SomfTrackListGapImg" size="157,0,1,334" attach="right top bottom"/>
       </Form>
     </En>
     <Zh>
-      <Form name="SomfMusicTrackListInspectorPanelZh" sizelimits="158,0,158,-1" attach="top bottom" options="colorize" style="skin://hostapp/StandardBackgroundColorOuterLeft">
+      <Form name="SomfMusicTrackListInspectorPanelZh" width="158" sizelimits="158,0,158,-1" attach="all" style="SomfTrackListPanelStyle">
+        <ImageView image="SomfTrackListPanelBgImg" size="0,0,158,334" attach="all"/>
         <using controller="TrackListInspector">
           <Vertical margin="0" spacing="0" attach="all">
-            <ImageView size="0,0,157,31" style="skin://hostapp/Shared/InspectorSectionHeadline" attach="left right">
+            <ImageView image="SomfTrackListHeadlineBgImg" size="0,0,157,31" attach="left right">
               <Toggle size="0,0,32,30" name="trackListVisible" style="skin://hostapp/Shared/TopButtonSingle" icon="skin://hostapp/Shared/TrackListIconWhite" tooltip="轨道列表"/>
               <Toggle size="32,0,32,30" name="trackListLocked" style="skin://hostapp/Shared/TopButtonSingle" icon="skin://hostapp/Shared/LockButtonIcon.NoInvert" tooltip="锁定轨道列表"/>
               <!-- @SOMF_SLOT:music_tracklist_header.zh -->
+              <ImageView image="SomfTrackListDividerHImg" size="0,30,157,1" attach="left right"/>
             </ImageView>
             <View width="157" height="303" attach="all">
-              <ListView name="tracks" size="1,1,154,301" attach="all fill" options="nodrag nofocus extendlastcolumn" scrolloptions="vertical small" style="skin://hostapp/Shared/MusicTrackListInspector.ListView"/>
+              <ListView name="tracks" size="1,1,155,301" attach="all fill" options="nodrag nofocus extendlastcolumn" scrolloptions="vertical autohidev small" style="skin://hostapp/Shared/MusicTrackListInspector.ListView"/>
             </View>
           </Vertical>
         </using>
-        <ImageView style="skin://hostapp/SpecialZoneGapColor" options="colorize" size="157,0,1,333" attach="right top bottom"/>
+        <ImageView image="SomfTrackListGapImg" size="157,0,1,334" attach="right top bottom"/>
       </Form>
     </Zh>
   </Shell>

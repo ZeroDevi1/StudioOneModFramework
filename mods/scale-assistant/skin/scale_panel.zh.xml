@@ -1,32 +1,35 @@
 <using controller="object://StudioOneModFramework">
-  <Flexbox>
-    <Vertical margin="0" spacing="1" options="unifysizes">
-      <Horizontal margin="0" spacing="1" height="24" attach="left right">
-        <Label title="音阶助理" width="84" height="24" style="skin://hostapp/Engine/PanelGroupLabel" options="colorize"/>
-        <SelectBox name="scaleSource" tooltip="参考音阶来源（宿主调式 / 锁定独立音阶 / 跟随和弦轨）" width="104" attach="top bottom" style="skin://hostapp/Shared/PanelSelectBox"/>
-        <Variant name="isCustomScaleMode" attach="top bottom">
-          <Null/>
-          <Horizontal margin="0" spacing="1" attach="top bottom">
-            <SelectBox name="customRoot" tooltip="锁定根音" width="46" attach="top bottom" style="skin://hostapp/Shared/PanelSelectBox"/>
-            <SelectBox name="customScale" tooltip="锁定参考音阶" width="132" attach="top bottom" style="skin://hostapp/Shared/PanelSelectBox"/>
-          </Horizontal>
-        </Variant>
-      </Horizontal>
-      <Horizontal margin="0" spacing="1" attach="left right" options="unifysizes">
-        <Toggle name="followScale" height="24" title="跟随调式"
-          tooltip="网格与琴键按当前参考音阶高亮提示（保留自由输入调外音）"
-          sizelimits="76,-1,-1,-1" style="skin://hostapp/Shared/PanelButton" attach="top bottom"/>
-        <Toggle name="rootMark" height="24" title="主音标记"
-          tooltip="在左侧琴键边缘高亮参考音阶主音（独立于跟随调式）"
-          sizelimits="76,-1,-1,-1" style="skin://hostapp/Shared/PanelButton" attach="top bottom"/>
-        <Toggle name="outOfScaleAlert" height="24" title="调外音警示"
-          tooltip="为超出参考音阶的 MIDI 音符标注醒目警示色（不限制输入）"
-          sizelimits="84,-1,-1,-1" style="skin://hostapp/Shared/PanelButton" attach="top bottom"/>
-        <Toggle name="scaleDegreesEnabled" height="24" title="琴键音级"
-          tooltip="在左侧钢琴白键与黑键上标注调内首调音级（可在编辑选项切换数字/罗马数字）"
-          sizelimits="72,-1,-1,-1" style="skin://hostapp/Shared/PanelButton" attach="top bottom"/>
-      </Horizontal>
-    </Vertical>
-    <View name="SomfRoundedCornersMask" flex.inset="0" flex.positiontype="absolute"/>
-  </Flexbox>
+  <Variant name="modEnabled_scale_assistant" attach="top bottom">
+    <Null/>
+    <Flexbox>
+      <Vertical margin="0" spacing="1" options="unifysizes">
+        <Horizontal margin="0" spacing="1" height="24" attach="left right">
+          <Label title="音阶助理" width="84" height="24" style="skin://hostapp/Engine/PanelGroupLabel" options="colorize"/>
+          <SelectBox name="scaleSource" tooltip="参考音阶来源（宿主调式 / 锁定独立音阶 / 跟随和弦轨）" width="104" attach="top bottom" style="skin://hostapp/Shared/PanelSelectBox"/>
+          <Variant name="isCustomScaleMode" attach="top bottom">
+            <Null/>
+            <Horizontal margin="0" spacing="1" attach="top bottom">
+              <SelectBox name="customRoot" tooltip="锁定根音" width="46" attach="top bottom" style="skin://hostapp/Shared/PanelSelectBox"/>
+              <SelectBox name="customScale" tooltip="锁定参考音阶" width="132" attach="top bottom" style="skin://hostapp/Shared/PanelSelectBox"/>
+            </Horizontal>
+          </Variant>
+        </Horizontal>
+        <Horizontal margin="0" spacing="1" attach="left right" options="unifysizes">
+          <Toggle name="followScale" height="24" title="跟随调式"
+            tooltip="网格与琴键按当前参考音阶高亮提示（保留自由输入调外音）"
+            sizelimits="76,-1,-1,-1" style="skin://hostapp/Shared/PanelButton" attach="top bottom"/>
+          <Toggle name="rootMark" height="24" title="主音标记"
+            tooltip="在左侧琴键边缘高亮参考音阶主音（独立于跟随调式）"
+            sizelimits="76,-1,-1,-1" style="skin://hostapp/Shared/PanelButton" attach="top bottom"/>
+          <Toggle name="outOfScaleAlert" height="24" title="调外音警示"
+            tooltip="为超出参考音阶的 MIDI 音符标注醒目警示色（不限制输入）"
+            sizelimits="84,-1,-1,-1" style="skin://hostapp/Shared/PanelButton" attach="top bottom"/>
+          <Toggle name="scaleDegreesEnabled" height="24" title="琴键音级"
+            tooltip="在左侧钢琴白键与黑键上标注调内首调音级（可在编辑选项切换数字/罗马数字）"
+            sizelimits="72,-1,-1,-1" style="skin://hostapp/Shared/PanelButton" attach="top bottom"/>
+        </Horizontal>
+      </Vertical>
+      <View name="SomfRoundedCornersMask" flex.inset="0" flex.positiontype="absolute"/>
+    </Flexbox>
+  </Variant>
 </using>

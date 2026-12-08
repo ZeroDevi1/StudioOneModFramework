@@ -1,31 +1,33 @@
-<Space height="4" attach="left right"/>
 <using controller="object://StudioOneModFramework">
-  <define title="跟随调式" param="followScale" tooltip="网格与琴键按当前参考音阶高亮提示（默认关闭，不吸附鼠标自由输入调外音）" type="CheckBox">
-    <View name="skin://hostapp/Shared/MutableEditorProperty" width="182" attach="left right"/>
-  </define>
-  <define title="主音标记" param="rootMark" tooltip="在左侧钢琴琴键边缘高亮当前参考主音（独立于跟随调式）" type="CheckBox">
-    <View name="skin://hostapp/Shared/MutableEditorProperty" width="182" attach="left right"/>
-  </define>
-  <define title="调外音警示" param="outOfScaleAlert" tooltip="将超出参考音阶的 MIDI 音符以醒目警示色标注（仍可自由输入）" type="CheckBox">
-    <View name="skin://hostapp/Shared/MutableEditorProperty" width="182" attach="left right"/>
-  </define>
-  <define title="琴键音级" param="scaleDegreesEnabled" tooltip="在左侧钢琴白键与黑键上显示调内音级（可在选项→高级→编辑切换 1-7 或 I-VII）" type="CheckBox">
-    <View name="skin://hostapp/Shared/MutableEditorProperty" width="182" attach="left right"/>
-  </define>
-  <Horizontal width="182" attach="left right" margin="0" spacing="0">
-    <Space width="4"/>
-    <Label title="参考来源" width="64" height="25" style="skin://hostapp/Shared/LabelNorm"/>
-    <SelectBox name="scaleSource" tooltip="选择视觉引导与调外音检测的参考来源：宿主调式 / 锁定独立音阶 / 跟随和弦轨" height="25" style="skin://hostapp/Shared/SelectBoxNorm" attach="left right"/>
-  </Horizontal>
-  <ImageView image="skin://hostapp/Shared/SectionEditorDividerH" height="2" attach="left right"/>
-  <Variant name="isCustomScaleMode" width="182" attach="left right vfit">
+  <Variant name="modEnabled_scale_assistant" width="182" attach="left right vfit">
     <Null/>
-    <Vertical width="182" margin="0" spacing="0" attach="left right vfit">
-      <Horizontal width="182" attach="left right" margin="0" spacing="0">
-        <SelectBox name="customRoot" tooltip="锁定参考根音" width="50" height="25" style="skin://hostapp/Shared/SelectBoxNorm"/>
-        <SelectBox name="customScale" tooltip="锁定参考音阶" height="25" style="skin://hostapp/Shared/SelectBoxNorm" attach="left right"/>
-      </Horizontal>
+    <Vertical width="182" margin="0" spacing="0" attach="left right vfit" options="unifysizes">
       <ImageView image="skin://hostapp/Shared/SectionEditorDividerH" height="2" attach="left right"/>
+      <define title="跟随调式" param="followScale" tooltip="网格与琴键按当前参考音阶高亮提示（默认关闭，不吸附鼠标自由输入调外音）" type="CheckBox">
+        <View name="skin://hostapp/Shared/MutableEditorProperty" width="182" attach="left right"/>
+      </define>
+      <define title="主音标记" param="rootMark" tooltip="在左侧钢琴琴键边缘高亮当前参考主音（独立于跟随调式）" type="CheckBox">
+        <View name="skin://hostapp/Shared/MutableEditorProperty" width="182" attach="left right"/>
+      </define>
+      <define title="调外音警示" param="outOfScaleAlert" tooltip="将超出参考音阶的 MIDI 音符以醒目警示色标注（仍可自由输入）" type="CheckBox">
+        <View name="skin://hostapp/Shared/MutableEditorProperty" width="182" attach="left right"/>
+      </define>
+      <define title="琴键音级" param="scaleDegreesEnabled" tooltip="在左侧钢琴白键与黑键上显示调内音级（可在选项→高级→编辑切换 1-7 或 I-VII）" type="CheckBox">
+        <View name="skin://hostapp/Shared/MutableEditorProperty" width="182" attach="left right"/>
+      </define>
+      <define title="参考来源" param="scaleSource" tooltip="选择视觉引导与调外音检测的参考来源：宿主调式 / 锁定独立音阶 / 跟随和弦轨" type="SelectBox">
+        <View name="skin://hostapp/Shared/MutableEditorProperty" width="182" attach="left right"/>
+      </define>
+      <Variant name="isCustomScaleMode" width="182" attach="left right vfit">
+        <Null/>
+        <Vertical width="182" margin="0" spacing="0" attach="left right vfit">
+          <Horizontal width="182" attach="left right" margin="0" spacing="0">
+            <SelectBox name="customRoot" tooltip="锁定参考根音" width="50" height="25" style="skin://hostapp/Shared/SelectBoxNorm" attach="left"/>
+            <SelectBox name="customScale" tooltip="锁定参考音阶" height="25" style="skin://hostapp/Shared/SelectBoxNorm" attach="left right"/>
+          </Horizontal>
+          <ImageView image="skin://hostapp/Shared/SectionEditorDividerH" height="2" attach="left right"/>
+        </Vertical>
+      </Variant>
     </Vertical>
   </Variant>
 </using>

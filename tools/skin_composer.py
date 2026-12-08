@@ -134,6 +134,11 @@ def compose_skin(shells_path: Path, mod_specs: list[dict]) -> str:
         _check_symbol_uniqueness("Shape", list(common_shapes), shape_owners, "framework.core")
         shapes_blocks.extend(_inner_xml_list(common_shapes))
 
+    common_styles = shells_root.find("CommonStyles")
+    if common_styles is not None:
+        _check_symbol_uniqueness("Style", list(common_styles), style_owners, "framework.core")
+        styles_blocks.extend(_inner_xml_list(common_styles))
+
     common_forms = shells_root.find("CommonForms")
     if common_forms is not None:
         _check_symbol_uniqueness("Form", list(common_forms), form_owners, "framework.core")
@@ -248,9 +253,18 @@ def compose_skin(shells_path: Path, mod_specs: list[dict]) -> str:
         form_name = shell_el.attrib["formName"]
         form_style = shell_el.attrib.get("formStyle", "")
         form_attach = shell_el.attrib.get("formAttach", "")
+        form_width = shell_el.attrib.get("formWidth", "")
+        form_size_limits = shell_el.attrib.get("formSizeLimits", "")
+        form_options = shell_el.attrib.get("formOptions", "")
         variant_attach = shell_el.attrib.get("variantAttach", "all")
 
         form_attrs = f'name="{form_name}"'
+        if form_width:
+            form_attrs += f' width="{form_width}"'
+        if form_size_limits:
+            form_attrs += f' sizelimits="{form_size_limits}"'
+        if form_options:
+            form_attrs += f' options="{form_options}"'
         if form_style:
             form_attrs += f' style="{form_style}"'
         if form_attach:
@@ -405,9 +419,18 @@ def _render_active_shells_preserving_slots(
         form_name = shell_el.attrib["formName"]
         form_style = shell_el.attrib.get("formStyle", "")
         form_attach = shell_el.attrib.get("formAttach", "")
+        form_width = shell_el.attrib.get("formWidth", "")
+        form_size_limits = shell_el.attrib.get("formSizeLimits", "")
+        form_options = shell_el.attrib.get("formOptions", "")
         variant_attach = shell_el.attrib.get("variantAttach", "all")
 
         form_attrs = f'name="{form_name}"'
+        if form_width:
+            form_attrs += f' width="{form_width}"'
+        if form_size_limits:
+            form_attrs += f' sizelimits="{form_size_limits}"'
+        if form_options:
+            form_attrs += f' options="{form_options}"'
         if form_style:
             form_attrs += f' style="{form_style}"'
         if form_attach:

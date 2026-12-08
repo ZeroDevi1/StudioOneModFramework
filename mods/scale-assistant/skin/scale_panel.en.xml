@@ -1,32 +1,35 @@
 <using controller="object://StudioOneModFramework">
-  <Flexbox>
-    <Vertical margin="0" spacing="1" options="unifysizes">
-      <Horizontal margin="0" spacing="1" height="24" attach="left right">
-        <Label title="Scale Assistant" width="108" height="24" style="skin://hostapp/Engine/PanelGroupLabel" options="colorize"/>
-        <SelectBox name="scaleSource" tooltip="Reference scale source (Host / Locked / Chord Track)" width="112" attach="top bottom" style="skin://hostapp/Shared/PanelSelectBox"/>
-        <Variant name="isCustomScaleMode" attach="top bottom">
-          <Null/>
-          <Horizontal margin="0" spacing="1" attach="top bottom">
-            <SelectBox name="customRoot" tooltip="Locked Root" width="46" attach="top bottom" style="skin://hostapp/Shared/PanelSelectBox"/>
-            <SelectBox name="customScale" tooltip="Locked Scale" width="128" attach="top bottom" style="skin://hostapp/Shared/PanelSelectBox"/>
-          </Horizontal>
-        </Variant>
-      </Horizontal>
-      <Horizontal margin="0" spacing="1" attach="left right" options="unifysizes">
-        <Toggle name="followScale" height="24" title="Guide"
-          tooltip="Highlight active scale on piano roll &amp; keyboard (chromatic mouse input stays free)"
-          sizelimits="68,-1,-1,-1" style="skin://hostapp/Shared/PanelButton" attach="top bottom"/>
-        <Toggle name="rootMark" height="24" title="Root"
-          tooltip="Show root key left-edge marker independently of Scale Guide"
-          sizelimits="64,-1,-1,-1" style="skin://hostapp/Shared/PanelButton" attach="top bottom"/>
-        <Toggle name="outOfScaleAlert" height="24" title="Out-of-Scale"
-          tooltip="Highlight out-of-scale MIDI notes without forcing Snap to Scale"
-          sizelimits="88,-1,-1,-1" style="skin://hostapp/Shared/PanelButton" attach="top bottom"/>
-        <Toggle name="scaleDegreesEnabled" height="24" title="Degrees"
-          tooltip="Show movable-do scale degree labels on piano keys"
-          sizelimits="68,-1,-1,-1" style="skin://hostapp/Shared/PanelButton" attach="top bottom"/>
-      </Horizontal>
-    </Vertical>
-    <View name="SomfRoundedCornersMask" flex.inset="0" flex.positiontype="absolute"/>
-  </Flexbox>
+  <Variant name="modEnabled_scale_assistant" attach="top bottom">
+    <Null/>
+    <Flexbox>
+      <Vertical margin="0" spacing="1" options="unifysizes">
+        <Horizontal margin="0" spacing="1" height="24" attach="left right">
+          <Label title="Scale Assistant" width="108" height="24" style="skin://hostapp/Engine/PanelGroupLabel" options="colorize"/>
+          <SelectBox name="scaleSource" tooltip="Reference scale source (Host / Locked / Chord Track)" width="112" attach="top bottom" style="skin://hostapp/Shared/PanelSelectBox"/>
+          <Variant name="isCustomScaleMode" attach="top bottom">
+            <Null/>
+            <Horizontal margin="0" spacing="1" attach="top bottom">
+              <SelectBox name="customRoot" tooltip="Locked Root" width="46" attach="top bottom" style="skin://hostapp/Shared/PanelSelectBox"/>
+              <SelectBox name="customScale" tooltip="Locked Scale" width="128" attach="top bottom" style="skin://hostapp/Shared/PanelSelectBox"/>
+            </Horizontal>
+          </Variant>
+        </Horizontal>
+        <Horizontal margin="0" spacing="1" attach="left right" options="unifysizes">
+          <Toggle name="followScale" height="24" title="Guide"
+            tooltip="Highlight active scale on piano roll &amp; keyboard (chromatic mouse input stays free)"
+            sizelimits="68,-1,-1,-1" style="skin://hostapp/Shared/PanelButton" attach="top bottom"/>
+          <Toggle name="rootMark" height="24" title="Root"
+            tooltip="Show root key left-edge marker independently of Scale Guide"
+            sizelimits="64,-1,-1,-1" style="skin://hostapp/Shared/PanelButton" attach="top bottom"/>
+          <Toggle name="outOfScaleAlert" height="24" title="Out-of-Scale"
+            tooltip="Highlight out-of-scale MIDI notes without forcing Snap to Scale"
+            sizelimits="88,-1,-1,-1" style="skin://hostapp/Shared/PanelButton" attach="top bottom"/>
+          <Toggle name="scaleDegreesEnabled" height="24" title="Degrees"
+            tooltip="Show movable-do scale degree labels on piano keys"
+            sizelimits="68,-1,-1,-1" style="skin://hostapp/Shared/PanelButton" attach="top bottom"/>
+        </Horizontal>
+      </Vertical>
+      <View name="SomfRoundedCornersMask" flex.inset="0" flex.positiontype="absolute"/>
+    </Flexbox>
+  </Variant>
 </using>
