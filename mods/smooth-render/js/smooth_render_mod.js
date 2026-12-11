@@ -2,7 +2,7 @@
     var MOD_ID = "smooth-render";
 
     function normalizeMode(mode) {
-        var m = SomfRuntime.clampInt(mode, 0, 4, 2);
+        var m = SomfRuntime.clampInt(mode, 0, 4, 3);
         return m === 4 ? 2 : m;
     }
 
@@ -11,13 +11,13 @@
             "关闭（宿主原生）",
             "60Hz 同步（低负载）",
             "显示器原生同步（1:1 满刷）",
-            "显示器半刷同步（1:2 节能）"
+            "显示器半刷同步（1:2 推荐）"
         ];
         var enNames = [
             "Off (Host Native)",
             "60Hz VBlank-Aligned",
             "Native Display VSync (1:1)",
-            "Half Display VSync (1:2)"
+            "Half Display VSync (1:2, Recommended)"
         ];
         var i = normalizeMode(mode);
         return zh ? zhNames[i] : enNames[i];
@@ -28,7 +28,7 @@
         name: "Smooth Render (VBlank Paced)",
         localizedNameZh: "平滑渲染优化（VBlank 同步）",
         defaultState: {
-            smoothRenderFpsMode: 2,
+            smoothRenderFpsMode: 3,
             smoothDragBoost: true
         },
 
@@ -57,7 +57,7 @@
             for (var i = 0; i <= 3; i++) {
                 store.fpsModeParam.appendString(fpsModeLabel(i, zh));
             }
-            store.fpsModeParam.default = 2;
+            store.fpsModeParam.default = 3;
             store.fpsModeParam.value = normalizeMode(svc.state.smoothRenderFpsMode);
             svc.bindParam("smoothRenderFpsMode", function (param) {
                 svc.state.smoothRenderFpsMode = normalizeMode(param.value);

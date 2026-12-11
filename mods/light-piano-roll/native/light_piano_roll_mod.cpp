@@ -796,8 +796,91 @@ bool EventListContainsX(
     return hit;
 }
 
+struct IntervalI32 {
+    int32_t left = 0;
+    int32_t right = 0;
+};
+
+constexpr size_t kMaxCachedEventIntervals = 128;
+constexpr uint64_t kEventCacheTtlMs = 200;
+
+struct EventIntervalCache {
+    void* musicTimeLine = nullptr;
+    void* fgEvents = nullptr;
+    void* bgEvents = nullptr;
+    void* activeEvt = nullptr;
+    int32_t activeLeft = 0;
+    int32_t activeWidth = 0;
+    bool hasActiveRect = false;
+    bool complete = false;
+    uint32_t count = 0;
+    uint64_t epoch = 0;
+    uint64_t stampMs = 0;
+    IntervalI32 intervals[kMaxCachedEventIntervals]{};
+};
+
+std::atomic<uint64_t> g_eventCacheEpoch{1};
+thread_local EventIntervalCache t_eventIntervalCache{};
+
+void CollectEventIntervals(
+    void* musicTimeLine,
+    void* viewCtx,
+    void* eventList,
+    void* skipEvt,
+    EventIntervalCache& cache) noexcept {
+    if (!musicTimeLine || !viewCtx || !eventList || !cache.complete) return;
+    using IsEmptyFn = bool (*)(void*);
+    if (GetVtableMethod<IsEmptyFn>(eventList, kEventListIsEmptyVtableOffset)(eventList)) {
+        return;
+    }
+
+    using CreateIterFn = void* (*)(void*);
+    void* iter = GetVtableMethod<CreateIterFn>(eventList, kEventListCreateIterVtableOffset)(eventList);
+    if (!iter) return;
+
+    using IterResetFn = void (*)(void*);
+    using IterIsDoneFn = bool (*)(void*);
+    using IterNextFn = void* (*)(void*);
+    using GetEventRectFn = void (*)(void*, RectI32*, void*);
+    using ReleaseFn = void (*)(void*);
+
+    GetVtableMethod<IterResetFn>(iter, kEventIterResetVtableOffset)(iter);
+    void* iterSub30 = static_cast<uint8_t*>(iter) + kEventIterSubIsDoneOffset;
+    auto isDoneFn = GetVtableMethod<IterIsDoneFn>(iterSub30, kEventIterIsDoneVtableOffset);
+    auto nextFn = GetVtableMethod<IterNextFn>(iter, kEventIterNextVtableOffset);
+    auto getEventRectFn = GetVtableMethod<GetEventRectFn>(viewCtx, kViewCtxGetEventRectVtableOffset);
+
+    for (int guardCount = 0; guardCount < 4096 && !isDoneFn(iterSub30); ++guardCount) {
+        void* evt = nextFn(iter);
+        if (!evt || evt == skipEvt) continue;
+        if (!IsEventVisibleInMusicTimeLine(musicTimeLine, evt)) continue;
+        RectI32 r{};
+        getEventRectFn(viewCtx, &r, evt);
+        if (r.right <= r.left) continue;
+        if (cache.count < kMaxCachedEventIntervals) {
+            cache.intervals[cache.count++] = {r.left, r.right};
+        } else {
+            cache.complete = false;
+            break;
+        }
+    }
+
+    GetVtableMethod<ReleaseFn>(iter, kComReleaseVtableOffset)(iter);
+}
+
+bool CacheContainsX(const EventIntervalCache& cache, int32_t x) noexcept {
+    for (uint32_t i = 0; i < cache.count; ++i) {
+        const IntervalI32& iv = cache.intervals[i];
+        if (x >= iv.left && x < iv.right) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // 实时判定像素横坐标 x 是否落在当前 MusicTimeLine 任意可见浅色 MIDI Event 区域内：
-// 与宿主 MusicTimeLine::drawBackground (0x10E5020) / drawEventsBg (0x10E5160) 使用同一数据源和过滤规则
+// 与宿主 MusicTimeLine::drawBackground (0x10E5020) / drawEventsBg (0x10E5160) 使用同一数据源和过滤规则，
+// 并使用线程局部零堆分配区间缓存避免播放期高频重绘反复创建 COM 迭代器
 bool IsXInsideAnyMusicEvent(void* musicTimeLine, int32_t x) noexcept {
     if (!musicTimeLine || !g_adaptiveCursorSafe.load(std::memory_order_acquire) || !g_getEditorDocFn) {
         return true; // 探针未就绪时安全回退为浅色区域假设（保持原有深炭黑策略）
@@ -823,16 +906,70 @@ bool IsXInsideAnyMusicEvent(void* musicTimeLine, int32_t x) noexcept {
 
     // O(1) 极速路径：优先检查当前活动 Event（绝大多数播放帧直接命中，零迭代器创建）
     void* activeEvt = nullptr;
+    RectI32 activeRect{};
+    bool hasActiveRect = false;
     if (fgEvents) {
         using GetActiveFn = void* (*)(void*);
         activeEvt = GetVtableMethod<GetActiveFn>(fgEvents, kEventListGetActiveVtableOffset)(fgEvents);
         if (activeEvt && IsEventVisibleInMusicTimeLine(musicTimeLine, activeEvt)) {
             using GetEventRectFn = void (*)(void*, RectI32*, void*);
-            RectI32 r{};
-            GetVtableMethod<GetEventRectFn>(viewCtx, kViewCtxGetEventRectVtableOffset)(viewCtx, &r, activeEvt);
-            if (x >= r.left && x < r.right) {
+            GetVtableMethod<GetEventRectFn>(viewCtx, kViewCtxGetEventRectVtableOffset)(viewCtx, &activeRect, activeEvt);
+            hasActiveRect = true;
+            if (x >= activeRect.left && x < activeRect.right) {
                 return true;
             }
+        }
+    }
+
+    const uint64_t epoch = g_eventCacheEpoch.load(std::memory_order_acquire);
+    const uint64_t nowMs = GetTickCount64();
+    const int32_t activeWidth = hasActiveRect ? (activeRect.right - activeRect.left) : 0;
+    EventIntervalCache& cache = t_eventIntervalCache;
+
+    const bool cacheValid =
+        cache.epoch == epoch &&
+        cache.musicTimeLine == musicTimeLine &&
+        cache.fgEvents == fgEvents &&
+        cache.bgEvents == bgEvents &&
+        cache.activeEvt == activeEvt &&
+        cache.hasActiveRect == hasActiveRect &&
+        cache.stampMs != 0 &&
+        (nowMs - cache.stampMs) < kEventCacheTtlMs &&
+        (!hasActiveRect || activeWidth == cache.activeWidth);
+
+    if (cacheValid) {
+        const int32_t deltaX = hasActiveRect ? (activeRect.left - cache.activeLeft) : 0;
+        if (CacheContainsX(cache, x - deltaX)) {
+            return true;
+        }
+        if (cache.complete) {
+            return false;
+        }
+    } else {
+        cache.musicTimeLine = musicTimeLine;
+        cache.fgEvents = fgEvents;
+        cache.bgEvents = bgEvents;
+        cache.activeEvt = activeEvt;
+        cache.activeLeft = hasActiveRect ? activeRect.left : 0;
+        cache.activeWidth = activeWidth;
+        cache.hasActiveRect = hasActiveRect;
+        cache.complete = true;
+        cache.count = 0;
+        cache.epoch = epoch;
+        cache.stampMs = nowMs;
+
+        if (fgEvents) {
+            CollectEventIntervals(musicTimeLine, viewCtx, fgEvents, activeEvt, cache);
+        }
+        if (bgEvents && cache.complete) {
+            CollectEventIntervals(musicTimeLine, viewCtx, bgEvents, nullptr, cache);
+        }
+
+        if (CacheContainsX(cache, x)) {
+            return true;
+        }
+        if (cache.complete) {
+            return false;
         }
     }
 
@@ -1096,6 +1233,9 @@ void DetourTimeLineOffsetCursorX(void* timeLineView, int32_t dx) {
     if (!guard.ShouldRun() || g_pianoRollTheme.load(std::memory_order_relaxed) <= 0 ||
         !IsMusicTimeLineObject(timeLineView)) {
         return;
+    }
+    if (dx != 0 && t_eventIntervalCache.musicTimeLine == timeLineView && !t_eventIntervalCache.hasActiveRect) {
+        t_eventIntervalCache.stampMs = 0;
     }
     void* mainCursor = *reinterpret_cast<void**>(
         static_cast<uint8_t*>(timeLineView) + kTimeLineViewCursorSpriteOffset);
@@ -1411,6 +1551,7 @@ public:
             if (theme < 0) theme = 0;
         }
 
+        g_eventCacheEpoch.fetch_add(1, std::memory_order_acq_rel);
         g_pianoRollTheme.store(theme, std::memory_order_release);
         if (theme > 0) {
             g_restoreGen.fetch_add(1, std::memory_order_acq_rel);
@@ -1482,6 +1623,7 @@ public:
     }
 
     void OnPostDisable(bool /*isProcessTerminating*/) override {
+        g_eventCacheEpoch.fetch_add(1, std::memory_order_acq_rel);
         g_rawCursorSetColorFn = nullptr;
         g_rawUpdateCursorFn = nullptr;
         g_getEditorDocFn = nullptr;

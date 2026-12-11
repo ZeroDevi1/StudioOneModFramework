@@ -120,9 +120,27 @@ std::atomic<DWORD> g_uiThreadId{0};
 std::atomic<bool> g_pacerClassRegistered{false};
 std::atomic<bool> g_pacerRunning{false};
 std::atomic<bool> g_tickQueued{false};
+std::atomic<uint32_t> g_backoffVBlanks{0};
+std::atomic<double> g_frameBudgetSec{1.0 / 60.0};
 std::atomic<double> g_lastVBlankSec{0.0};
 
+constexpr uint32_t kMaxPaintYieldStreak = 3;
+
 thread_local bool t_inVBlankTick = false;
+thread_local uint32_t t_paintYieldStreak = 0;
+
+double QueryQpcSeconds() noexcept {
+    static const double kInvFreq = []() noexcept {
+        LARGE_INTEGER f{};
+        return (QueryPerformanceFrequency(&f) && f.QuadPart > 0)
+            ? (1.0 / static_cast<double>(f.QuadPart))
+            : 0.0;
+    }();
+    if (kInvFreq <= 0.0) return 0.0;
+    LARGE_INTEGER now{};
+    QueryPerformanceCounter(&now);
+    return static_cast<double>(now.QuadPart) * kInvFreq;
+}
 
 HMODULE GetSelfModuleHandle() noexcept {
     HMODULE mod = nullptr;
@@ -221,11 +239,42 @@ void FireHostSharedTimerOnUiThread() noexcept {
 
 LRESULT CALLBACK PacerWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == kWmVBlankTick) {
-        g_tickQueued.store(false, std::memory_order_release);
+        // 必须等本拍彻底结束后再清零 g_tickQueued，杜绝高优先级 PostMessage 在本拍执行中再次入队
+        struct TickQueuedGuard {
+            ~TickQueuedGuard() noexcept {
+                g_tickQueued.store(false, std::memory_order_release);
+            }
+        } queuedGuard;
+
         if (!t_inVBlankTick &&
             g_modEnabled.load(std::memory_order_acquire) &&
             g_fpsMode.load(std::memory_order_acquire) > 0) {
+            // Win32 中 Posted 消息（WM_APP）优先级高于 WM_PAINT：
+            // 若 UI 线程仍有未消费的 WM_PAINT，优先让路给绘制，避免播放期间 WM_PAINT 饥饿堆积
+            if ((HIWORD(GetQueueStatus(QS_PAINT)) & QS_PAINT) != 0 &&
+                t_paintYieldStreak < kMaxPaintYieldStreak) {
+                ++t_paintYieldStreak;
+                return 0;
+            }
+            t_paintYieldStreak = 0;
+
+            const double t0 = QueryQpcSeconds();
             FireHostSharedTimerOnUiThread();
+            const double dt = QueryQpcSeconds() - t0;
+
+            // 自适应耗时退避：若单拍超过当前帧预算 50%，跳过后续若干 VBlank 给 WM_PAINT 与输入留余量
+            const double budget = g_frameBudgetSec.load(std::memory_order_relaxed);
+            if (budget > 0.0 && dt > budget * 0.50) {
+                const double ratio = dt / (budget * 0.50);
+                uint32_t skip = static_cast<uint32_t>(std::ceil(ratio));
+                skip = (skip > 1u) ? (skip - 1u) : 1u;
+                if (skip > 4u) skip = 4u;
+                uint32_t cur = g_backoffVBlanks.load(std::memory_order_relaxed);
+                while (cur < skip &&
+                       !g_backoffVBlanks.compare_exchange_weak(
+                           cur, skip, std::memory_order_release, std::memory_order_relaxed)) {
+                }
+            }
         }
         return 0;
     }
@@ -298,7 +347,21 @@ DWORD WINAPI DwmPacerThreadProc(LPVOID) {
         }
 
         const uint32_t divisor = ComputeVBlankDivisor(mode, cachedHz);
+        const double effectiveHz = (cachedHz >= 24.0) ? cachedHz : 60.0;
+        g_frameBudgetSec.store(static_cast<double>(divisor) / effectiveHz, std::memory_order_relaxed);
         if (divisor > 1 && (vblankCount % divisor) != 0) {
+            continue;
+        }
+
+        // 若上一拍触发了自适应耗时退避，跳过本拍 VBlank 让 UI 线程排空 WM_PAINT
+        uint32_t backoff = g_backoffVBlanks.load(std::memory_order_acquire);
+        while (backoff > 0) {
+            if (g_backoffVBlanks.compare_exchange_weak(
+                    backoff, backoff - 1u, std::memory_order_acq_rel, std::memory_order_acquire)) {
+                break;
+            }
+        }
+        if (backoff > 0) {
             continue;
         }
 
@@ -317,6 +380,7 @@ DWORD WINAPI DwmPacerThreadProc(LPVOID) {
 
     g_pacerRunning.store(false, std::memory_order_release);
     g_tickQueued.store(false, std::memory_order_release);
+    g_backoffVBlanks.store(0, std::memory_order_release);
     return 0;
 }
 
@@ -342,6 +406,7 @@ void StartPacerThreadIfNeeded() noexcept {
     }
     if (g_pacerStopEvent) {
         g_tickQueued.store(false, std::memory_order_release);
+        g_backoffVBlanks.store(0, std::memory_order_release);
         g_pacerRunning.store(true, std::memory_order_release);
         g_pacerThread = CreateThread(nullptr, 0, &DwmPacerThreadProc, nullptr, 0, nullptr);
         if (g_pacerThread) {
@@ -370,6 +435,7 @@ void StopPacerThread(bool closeEvent) noexcept {
 
     g_pacerRunning.store(false, std::memory_order_release);
     g_tickQueued.store(false, std::memory_order_release);
+    g_backoffVBlanks.store(0, std::memory_order_release);
     g_lastVBlankSec.store(0.0, std::memory_order_release);
 
     if (closeEvent) {
@@ -558,14 +624,15 @@ public:
 
     void OnStateChanged(const StateSnapshot& state) override {
         const bool modOn = IsEnabledInState(state);
-        // 兼容旧档位 4（无上限）自动映射为 2（显示器原生 1:1 满刷同步）
-        int rawMode = modOn ? state.GetInt("smooth_render_fps_mode", 0, 4, 2) : 0;
+        // 兼容旧档位 4（无上限）自动映射为 2（显示器原生 1:1 满刷同步）；默认采用 3（高刷屏 1:2 半刷同步）
+        int rawMode = modOn ? state.GetInt("smooth_render_fps_mode", 0, 4, 3) : 0;
         if (rawMode == 4) rawMode = 2;
         const bool dragBoost = modOn && state.GetBool("smooth_drag_boost", true);
 
         g_modEnabled.store(modOn, std::memory_order_release);
         g_fpsMode.store(rawMode, std::memory_order_release);
         g_dragBoost.store(dragBoost, std::memory_order_release);
+        g_backoffVBlanks.store(0, std::memory_order_release);
 
         if (g_d2dOnTimerHook.IsRegistered()) {
             HookRegistry::SetHookEnabled(g_d2dOnTimerHook, rawMode > 0);

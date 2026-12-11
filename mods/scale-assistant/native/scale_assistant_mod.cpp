@@ -987,7 +987,7 @@ public:
                 if (HookRegistry::RegisterHook(
                         Id(), "computeNoteColors", addr,
                         reinterpret_cast<void*>(&DetourComputeNoteColors),
-                        g_computeNoteColorsHook, HookPolicy::Exclusive, false)) {
+                        g_computeNoteColorsHook, HookPolicy::Chainable, false)) {
                     alertReady = true;
                     ++res.installedHooks;
                 }
