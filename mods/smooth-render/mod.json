@@ -1,0 +1,38 @@
+{
+  "id": "smooth-render",
+  "name": "Smooth Render (Experimental)",
+  "localizedNameZh": "平滑渲染优化（实验）",
+  "version": "1.0.0",
+  "priority": 70,
+  "enabled": true,
+  "description": "Experimental Direct2D frame-pacing fix: removes 10ms/16.67ms timer aliasing, boosts drag/resize smoothness, and optionally enables Direct2D Flip Model.",
+  "native": {
+    "sources": ["native/smooth_render_mod.cpp"]
+  },
+  "js": {
+    "scripts": ["js/smooth_render_mod.js"]
+  },
+  "skin": {
+    "slots": [
+      {
+        "slot": "editing_options",
+        "priority": 70,
+        "en": "skin/editing_options.en.xml",
+        "zh": "skin/editing_options.zh.xml"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "classID": "{7C4E91B2-5D3A-4F86-9A12-6E8B3D0F4A21}",
+      "name": "Smooth Render: Cycle Refresh Target",
+      "localizedNameZh": "平滑渲染优化：切换目标帧率档位",
+      "functionName": "createSmoothRenderCycleFpsTask",
+      "commandKey": "smooth-render:cycle-fps",
+      "menuGroup": "MusicGlobal",
+      "menuPriority": 85,
+      "icon": "SomfIconRefresh",
+      "commandCategory": "Musical Functions"
+    }
+  ]
+}

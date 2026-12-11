@@ -1,0 +1,7 @@
+<Horizontal margin="0" spacing="12" attach="left right">
+  <Label title="平滑渲染优化（实验）:" width="160"/>
+  <SelectBox name="smoothRenderFpsMode" width="140" tooltip="消除宿主 10ms 定时器与 16.67ms 渲染阈值的帧率混叠（支持热切换）"/>
+  <CheckBox name="smoothDragBoost" title="拖拽/缩放防卡顿" tooltip="解除消息泵 10ms 强制休眠，并在拖动面板高度时优先提交帧"/>
+  <CheckBox name="smoothFlipModel" title="Flip Model（重启生效）" tooltip="实验性开启 Direct2D Flip Model 脏矩形呈现与硬件滚屏；建议重启生效"/>
+  <Space attach="left right"/>
+</Horizontal>
