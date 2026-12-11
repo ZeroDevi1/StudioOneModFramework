@@ -121,13 +121,31 @@ std::atomic<bool> g_pacerClassRegistered{false};
 std::atomic<bool> g_pacerRunning{false};
 std::atomic<bool> g_tickQueued{false};
 std::atomic<uint32_t> g_backoffVBlanks{0};
+std::atomic<uint32_t> g_baseDivisor{1};
+std::atomic<uint32_t> g_maxDivisor{4};
+std::atomic<uint32_t> g_adaptiveExtraDiv{0};
+std::atomic<uint64_t> g_loadEpoch{1};
+std::atomic<double> g_vblankPeriodSec{1.0 / 60.0};
 std::atomic<double> g_frameBudgetSec{1.0 / 60.0};
+std::atomic<double> g_tickPostQpc{0.0};
 std::atomic<double> g_lastVBlankSec{0.0};
 
 constexpr uint32_t kMaxPaintYieldStreak = 3;
+constexpr uint32_t kMaxLateDropStreak = 2;
+constexpr double kLoadWindowSec = 0.20;
+constexpr double kDownshiftDutyThreshold = 0.55;
+constexpr double kPredictedUpshiftDutyLimit = 0.42;
+constexpr uint32_t kUpshiftConfirmWindows = 10; // ~2.0s 持续低负载才升档，消除震荡
 
 thread_local bool t_inVBlankTick = false;
 thread_local uint32_t t_paintYieldStreak = 0;
+thread_local uint32_t t_lateDropStreak = 0;
+thread_local uint64_t t_loadEpochSeen = 0;
+thread_local double t_winWallSec = 0.0;
+thread_local uint64_t t_winCpu100ns = 0;
+thread_local uint32_t t_winLateEvents = 0;
+thread_local uint32_t t_winPaintYields = 0;
+thread_local uint32_t t_lowLoadWindows = 0;
 
 double QueryQpcSeconds() noexcept {
     static const double kInvFreq = []() noexcept {
@@ -140,6 +158,98 @@ double QueryQpcSeconds() noexcept {
     LARGE_INTEGER now{};
     QueryPerformanceCounter(&now);
     return static_cast<double>(now.QuadPart) * kInvFreq;
+}
+
+uint64_t FileTimeToU64(const FILETIME& ft) noexcept {
+    return (static_cast<uint64_t>(ft.dwHighDateTime) << 32) | static_cast<uint64_t>(ft.dwLowDateTime);
+}
+
+bool QueryCurrentThreadCpu100ns(uint64_t& outTotal100ns) noexcept {
+    FILETIME ct{}, et{}, kt{}, ut{};
+    if (!GetThreadTimes(GetCurrentThread(), &ct, &et, &kt, &ut)) {
+        return false;
+    }
+    outTotal100ns = FileTimeToU64(kt) + FileTimeToU64(ut);
+    return true;
+}
+
+uint32_t ComputeMaxAdaptiveDivisor(uint32_t baseDiv, double refreshHz) noexcept {
+    const double hz = (refreshHz >= 24.0) ? refreshHz : 60.0;
+    uint32_t maxDiv = static_cast<uint32_t>(std::ceil(hz / 45.0));
+    if (maxDiv < baseDiv) maxDiv = baseDiv;
+    if (maxDiv > 6u) maxDiv = 6u;
+    return maxDiv;
+}
+
+void ResetAdaptiveLoadWindowOnUiThread(double nowSec, uint64_t epoch) noexcept {
+    t_loadEpochSeen = epoch;
+    t_winWallSec = nowSec;
+    t_winLateEvents = 0;
+    t_winPaintYields = 0;
+    t_lowLoadWindows = 0;
+    t_paintYieldStreak = 0;
+    t_lateDropStreak = 0;
+    uint64_t cpu = 0;
+    t_winCpu100ns = QueryCurrentThreadCpu100ns(cpu) ? cpu : 0;
+}
+
+// 基于 GetThreadTimes 的 200ms 滑动窗口评估主 UI 线程真实占空比（涵盖 WM_PAINT、Direct2D 与插件 UI），
+// 在过载时按严格整数 VBlank 分频平滑降档，既消除单核饱和又保持零拍频抖动
+void EvaluateAdaptiveLoadOnUiThread(double nowSec) noexcept {
+    const uint64_t epoch = g_loadEpoch.load(std::memory_order_acquire);
+    if (t_loadEpochSeen != epoch || t_winWallSec <= 0.0 || nowSec < t_winWallSec) {
+        ResetAdaptiveLoadWindowOnUiThread(nowSec, epoch);
+        return;
+    }
+
+    const double wallDt = nowSec - t_winWallSec;
+    if (wallDt < kLoadWindowSec) {
+        return;
+    }
+
+    uint64_t curCpu100ns = 0;
+    double duty = 0.0;
+    if (QueryCurrentThreadCpu100ns(curCpu100ns) && curCpu100ns >= t_winCpu100ns) {
+        duty = (static_cast<double>(curCpu100ns - t_winCpu100ns) * 1e-7) / wallDt;
+    }
+
+    const uint32_t baseDiv = g_baseDivisor.load(std::memory_order_relaxed);
+    const uint32_t maxDiv = g_maxDivisor.load(std::memory_order_relaxed);
+    const uint32_t extraDiv = g_adaptiveExtraDiv.load(std::memory_order_acquire);
+    const uint32_t effDiv = (baseDiv + extraDiv < maxDiv) ? (baseDiv + extraDiv) : maxDiv;
+
+    const bool overloaded =
+        (duty > kDownshiftDutyThreshold) ||
+        (t_winLateEvents >= 2u) ||
+        (t_winPaintYields >= 2u);
+
+    if (overloaded) {
+        t_lowLoadWindows = 0;
+        if (effDiv < maxDiv) {
+            const uint32_t nextExtra = (effDiv + 1u > baseDiv) ? (effDiv + 1u - baseDiv) : 0u;
+            g_adaptiveExtraDiv.store(nextExtra, std::memory_order_release);
+        }
+    } else if (extraDiv > 0u && effDiv > baseDiv && t_winLateEvents == 0u && t_winPaintYields == 0u) {
+        // 预测升档回 (effDiv - 1) 后的 CPU 占空比，确认升档后仍低于 42% 才放行，杜绝档位反复震荡
+        const double predictedUpDuty =
+            (effDiv > 1u) ? (duty * static_cast<double>(effDiv) / static_cast<double>(effDiv - 1u)) : duty;
+        if (predictedUpDuty < kPredictedUpshiftDutyLimit) {
+            ++t_lowLoadWindows;
+            if (t_lowLoadWindows >= kUpshiftConfirmWindows) {
+                t_lowLoadWindows = 0;
+                g_adaptiveExtraDiv.store(extraDiv - 1u, std::memory_order_release);
+            }
+        } else {
+            t_lowLoadWindows = 0;
+        }
+    } else {
+        t_lowLoadWindows = 0;
+    }
+
+    t_winWallSec = nowSec;
+    t_winCpu100ns = curCpu100ns;
+    t_winLateEvents = 0;
+    t_winPaintYields = 0;
 }
 
 HMODULE GetSelfModuleHandle() noexcept {
@@ -249,20 +359,41 @@ LRESULT CALLBACK PacerWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (!t_inVBlankTick &&
             g_modEnabled.load(std::memory_order_acquire) &&
             g_fpsMode.load(std::memory_order_acquire) > 0) {
+            const double t0 = QueryQpcSeconds();
+
             // Win32 中 Posted 消息（WM_APP）优先级高于 WM_PAINT：
             // 若 UI 线程仍有未消费的 WM_PAINT，优先让路给绘制，避免播放期间 WM_PAINT 饥饿堆积
             if ((HIWORD(GetQueueStatus(QS_PAINT)) & QS_PAINT) != 0 &&
                 t_paintYieldStreak < kMaxPaintYieldStreak) {
                 ++t_paintYieldStreak;
+                ++t_winPaintYields;
+                EvaluateAdaptiveLoadOnUiThread(t0);
                 return 0;
             }
             t_paintYieldStreak = 0;
 
-            const double t0 = QueryQpcSeconds();
-            FireHostSharedTimerOnUiThread();
-            const double dt = QueryQpcSeconds() - t0;
+            // 失相门控：若上一帧 WM_PAINT 超时导致本拍排队延迟过大，直接丢弃这拍失相票据，
+            // 等待下一个干净的硬件 VBlank，避免零间隔背靠背重绘锁死主线程
+            const double postSec = g_tickPostQpc.load(std::memory_order_acquire);
+            const double queueLag = (postSec > 0.0 && t0 >= postSec) ? (t0 - postSec) : 0.0;
+            const double vblankPeriod = g_vblankPeriodSec.load(std::memory_order_relaxed);
+            const double lateThreshold = (vblankPeriod * 0.35 > 0.0020) ? (vblankPeriod * 0.35) : 0.0020;
+            if (queueLag > lateThreshold) {
+                ++t_winLateEvents;
+                EvaluateAdaptiveLoadOnUiThread(t0);
+                if (t_lateDropStreak < kMaxLateDropStreak) {
+                    ++t_lateDropStreak;
+                    return 0;
+                }
+            } else {
+                t_lateDropStreak = 0;
+            }
 
-            // 自适应耗时退避：若单拍超过当前帧预算 50%，跳过后续若干 VBlank 给 WM_PAINT 与输入留余量
+            FireHostSharedTimerOnUiThread();
+            const double t1 = QueryQpcSeconds();
+            const double dt = t1 - t0;
+
+            // 自适应耗时退避：若单拍定时派发本身超过当前帧预算 50%，跳过后续若干 VBlank 给 WM_PAINT 留余量
             const double budget = g_frameBudgetSec.load(std::memory_order_relaxed);
             if (budget > 0.0 && dt > budget * 0.50) {
                 const double ratio = dt / (budget * 0.50);
@@ -275,6 +406,8 @@ LRESULT CALLBACK PacerWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                            cur, skip, std::memory_order_release, std::memory_order_relaxed)) {
                 }
             }
+
+            EvaluateAdaptiveLoadOnUiThread(t1);
         }
         return 0;
     }
@@ -320,6 +453,7 @@ DWORD WINAPI DwmPacerThreadProc(LPVOID) {
     double cachedHz = QueryDwmRefreshHz();
     uint64_t vblankCount = 0;
     uint64_t nextHzRefresh = 120;
+    uint32_t vblanksSincePost = 0;
 
     while (g_pacerStopEvent && WaitForSingleObject(g_pacerStopEvent, 0) == WAIT_TIMEOUT) {
         const int mode = g_fpsMode.load(std::memory_order_acquire);
@@ -346,10 +480,20 @@ DWORD WINAPI DwmPacerThreadProc(LPVOID) {
             nextHzRefresh = vblankCount + static_cast<uint64_t>(cachedHz >= 24.0 ? cachedHz : 60.0);
         }
 
-        const uint32_t divisor = ComputeVBlankDivisor(mode, cachedHz);
         const double effectiveHz = (cachedHz >= 24.0) ? cachedHz : 60.0;
-        g_frameBudgetSec.store(static_cast<double>(divisor) / effectiveHz, std::memory_order_relaxed);
-        if (divisor > 1 && (vblankCount % divisor) != 0) {
+        const uint32_t baseDiv = ComputeVBlankDivisor(mode, effectiveHz);
+        const uint32_t maxDiv = ComputeMaxAdaptiveDivisor(baseDiv, effectiveHz);
+        const uint32_t extraDiv = g_adaptiveExtraDiv.load(std::memory_order_acquire);
+        const uint32_t effDiv = (baseDiv + extraDiv < maxDiv) ? (baseDiv + extraDiv) : maxDiv;
+
+        g_baseDivisor.store(baseDiv, std::memory_order_relaxed);
+        g_maxDivisor.store(maxDiv, std::memory_order_relaxed);
+        g_vblankPeriodSec.store(1.0 / effectiveHz, std::memory_order_relaxed);
+        g_frameBudgetSec.store(static_cast<double>(effDiv) / effectiveHz, std::memory_order_relaxed);
+
+        // 连续计数而非取模，确保自适应分频升降档时不会产生半拍相位跳变
+        ++vblanksSincePost;
+        if (vblanksSincePost < effDiv) {
             continue;
         }
 
@@ -362,6 +506,7 @@ DWORD WINAPI DwmPacerThreadProc(LPVOID) {
             }
         }
         if (backoff > 0) {
+            vblanksSincePost = 0;
             continue;
         }
 
@@ -372,6 +517,8 @@ DWORD WINAPI DwmPacerThreadProc(LPVOID) {
 
         // 严格单帧合并投递：UI 线程繁忙时绝不堆积消息队列
         if (!g_tickQueued.exchange(true, std::memory_order_acq_rel)) {
+            vblanksSincePost = 0;
+            g_tickPostQpc.store(QueryQpcSeconds(), std::memory_order_release);
             if (!PostMessageW(hwnd, kWmVBlankTick, 0, 0)) {
                 g_tickQueued.store(false, std::memory_order_release);
             }
@@ -381,6 +528,8 @@ DWORD WINAPI DwmPacerThreadProc(LPVOID) {
     g_pacerRunning.store(false, std::memory_order_release);
     g_tickQueued.store(false, std::memory_order_release);
     g_backoffVBlanks.store(0, std::memory_order_release);
+    g_adaptiveExtraDiv.store(0, std::memory_order_release);
+    g_tickPostQpc.store(0.0, std::memory_order_release);
     return 0;
 }
 
@@ -407,6 +556,9 @@ void StartPacerThreadIfNeeded() noexcept {
     if (g_pacerStopEvent) {
         g_tickQueued.store(false, std::memory_order_release);
         g_backoffVBlanks.store(0, std::memory_order_release);
+        g_adaptiveExtraDiv.store(0, std::memory_order_release);
+        g_tickPostQpc.store(0.0, std::memory_order_release);
+        g_loadEpoch.fetch_add(1, std::memory_order_acq_rel);
         g_pacerRunning.store(true, std::memory_order_release);
         g_pacerThread = CreateThread(nullptr, 0, &DwmPacerThreadProc, nullptr, 0, nullptr);
         if (g_pacerThread) {
@@ -436,7 +588,10 @@ void StopPacerThread(bool closeEvent) noexcept {
     g_pacerRunning.store(false, std::memory_order_release);
     g_tickQueued.store(false, std::memory_order_release);
     g_backoffVBlanks.store(0, std::memory_order_release);
+    g_adaptiveExtraDiv.store(0, std::memory_order_release);
+    g_tickPostQpc.store(0.0, std::memory_order_release);
     g_lastVBlankSec.store(0.0, std::memory_order_release);
+    g_loadEpoch.fetch_add(1, std::memory_order_acq_rel);
 
     if (closeEvent) {
         AcquireSRWLockExclusive(&g_pacerLock);
@@ -633,6 +788,9 @@ public:
         g_fpsMode.store(rawMode, std::memory_order_release);
         g_dragBoost.store(dragBoost, std::memory_order_release);
         g_backoffVBlanks.store(0, std::memory_order_release);
+        g_adaptiveExtraDiv.store(0, std::memory_order_release);
+        g_tickPostQpc.store(0.0, std::memory_order_release);
+        g_loadEpoch.fetch_add(1, std::memory_order_acq_rel);
 
         if (g_d2dOnTimerHook.IsRegistered()) {
             HookRegistry::SetHookEnabled(g_d2dOnTimerHook, rawMode > 0);
