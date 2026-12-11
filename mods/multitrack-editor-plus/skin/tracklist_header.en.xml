@@ -1,7 +1,0 @@
-<Variant name="object://StudioOneModFramework/modEnabled_multitrack_editor_plus" size="64,0,64,30">
-  <Null/>
-  <View size="0,0,64,30">
-    <Button size="0,0,32,30" command.category="Musical Functions" command.name="Multi-track Plus: Toggle Edit Active Track Only" style="skin://hostapp/Shared/TopButtonSingle" icon="SomfTlEditModeIcon" tooltip="Toggle: Edit Active Track Only / Allow Multi-track Editing"/>
-    <Button size="32,0,32,30" command.category="Musical Functions" command.name="Multi-track Plus: Isolate Selected Note Track" style="skin://hostapp/Shared/TopButtonSingle" icon="SomfTlIsolateIcon" tooltip="Isolate Editing to Track of Selected Note"/>
-  </View>
-</Variant>

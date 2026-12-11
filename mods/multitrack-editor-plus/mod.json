@@ -15,12 +15,6 @@
   "skin": {
     "slots": [
       {
-        "slot": "music_tracklist_header",
-        "priority": 60,
-        "en": "skin/tracklist_header.en.xml",
-        "zh": "skin/tracklist_header.zh.xml"
-      },
-      {
         "slot": "editing_options",
         "priority": 60,
         "en": "skin/editing_options.en.xml",

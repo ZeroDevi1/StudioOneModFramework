@@ -1,7 +1,6 @@
 <Horizontal margin="0" spacing="12" attach="left right">
-  <Label title="Smooth Render (Exp):" width="160"/>
-  <SelectBox name="smoothRenderFpsMode" width="145" tooltip="Fix 10ms Win32 timer vs 16.67ms D2D threshold aliasing (hot-switchable)"/>
-  <CheckBox name="smoothDragBoost" title="Drag/Resize Boost" tooltip="Remove 10ms pump sleep and prioritize presents during drag/resize"/>
-  <CheckBox name="smoothFlipModel" title="Flip Model (Restart)" tooltip="Experimental Direct2D Flip Model dirty-rect &amp; scroll presentation (restart recommended)"/>
+  <Label title="Smooth Render:" width="160"/>
+  <SelectBox name="smoothRenderFpsMode" width="185" tooltip="Hardware DWM VBlank frame pacing to eliminate Win32 timer jitter and aliasing (hot-switchable)"/>
+  <CheckBox name="smoothDragBoost" title="Drag/Resize Boost" tooltip="Remove 10ms pump sleep during modal drag/resize loops"/>
   <Space attach="left right"/>
 </Horizontal>

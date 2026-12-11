@@ -66,7 +66,6 @@ mods/my-workflow-mod/
 | `music_scale_panel` | `Engine/MusicScalePanelContent` | 顶部音阶控制条 |
 | `music_editor_inspector.scale` | `Engine/MusicEditorInspectorContent` | Note Editor 左侧检查器（音阶区） |
 | `music_editor_inspector.bottom` | `Engine/MusicEditorInspectorContent` | Note Editor 左侧检查器（底部追加区，慎用，仅放极简静默属性） |
-| `music_tracklist_header` | `Engine/MusicTrackListInspectorPanel` | Note Editor 左侧多轨轨表顶栏（紧邻锁定按钮，仅放 `32×30` 纯图标钮） |
 | `color_scheme_score` | `CCL/ColorSchemeOption.Score` | 选项 → 常规 → 外观 |
 | `editing_options` | `EditingOptionsContent` | 选项 → 高级 → 编辑（框架统一分组内） |
 

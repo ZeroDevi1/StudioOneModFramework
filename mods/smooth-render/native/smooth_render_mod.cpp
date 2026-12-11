@@ -1,8 +1,10 @@
 #include "somf/mod_api.h"
 
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <dwmapi.h>
 #include <sstream>
 #include <windows.h>
 
@@ -30,20 +32,6 @@ constexpr BytePattern kPatGuiCreateTimer = {
     "FF 15 ?? ?? ?? ?? 48 8B D8 48 89 44 24 40 33 F6 48 85 C0 74 ?? 8B D7 48 8B C8"
 };
 
-constexpr BytePattern kPatD2DOnPaint = {
-    "smoothRender.d2dOnPaint", 0x85F20,
-    "48 89 5C 24 20 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 F0 48 81 EC 10 01 00 00 "
-    "4C 8B F1 48 8B 49 30 48 81 C1 00 02 00 00 48 8B 01 FF 50 28 "
-    "4C 8B F8 32 DB 33 F6 49 39 B6 90 00 00 00 0F 85"
-};
-
-constexpr BytePattern kPatD2DPresent = {
-    "smoothRender.d2dPresent", 0x857F0,
-    "48 8B C4 48 89 58 10 48 89 70 18 48 89 78 20 55 41 54 41 55 41 56 41 57 "
-    "48 8D 68 A1 48 81 EC 00 01 00 00 0F 29 70 C8 48 8B F9 "
-    "C6 81 88 00 00 00 00 48 8B 41 40 80 78 41 00"
-};
-
 constexpr BytePattern kPatPumpAndSleep10ms = {
     "smoothRender.pumpAndSleep10ms", 0xD5160,
     "48 89 5C 24 08 57 48 83 EC 60 48 8B F9 84 D2 74 ?? 8B 59 34 "
@@ -51,23 +39,7 @@ constexpr BytePattern kPatPumpAndSleep10ms = {
     "FF 15 ?? ?? ?? ?? FF 15 ?? ?? ?? ?? 41 B9 0F 00 00 00"
 };
 
-constexpr BytePattern kPatD2DResizeSwapChain = {
-    "smoothRender.d2dResizeSwapChain", 0x85D10,
-    "48 89 5C 24 10 55 56 57 41 56 41 57 48 8B EC 48 83 EC 70 48 8B F2 48 8B F9 "
-    "48 8B 89 90 00 00 00 48 85 C9 0F 84 ?? ?? ?? ?? 48 8B 47 40 0F B6 50 40 "
-    "F6 DA 45 1B C0 41 83 E0 04 48 8B 01 44 89 44 24 28 33 DB 89 5C 24 20 "
-    "44 8B 4E 04 44 8B 06 33 D2 FF 50 68"
-};
-
-constexpr BytePattern kPatD2DReleaseDevRes = {
-    "smoothRender.d2dReleaseDevRes", 0x85440,
-    "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 20 "
-    "48 8B F9 33 ED 8B DD 8B 15 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 "
-    "B9 04 00 00 00 48 8B 04 D0 8B 04 01 39 05 ?? ?? ?? ?? 0F 8F ?? ?? ?? ?? "
-    "4C 8D 35 ?? ?? ?? ?? 4C 8D 87 D0 00 00 00"
-};
-
-// ABI 偏移契约探针（覆盖全部动态解析偏移与函数地址，失配安全降级）
+// ABI 偏移契约探针（失配时安全降级）
 constexpr AbiOffsetProbe kProbeProfileTimeIat = {
     "d2dOnTimer.profileTimeIat+lastPresent(+0x28)",
     "FF 15 ?? ?? ?? ?? F2 0F 10 4E 28",
@@ -98,361 +70,137 @@ constexpr AbiOffsetProbe kProbeTimerIdStore = {
     0xB0, 3, 1, false, 0x70, false, 0x38, 0xB0
 };
 
-constexpr AbiOffsetProbe kProbeOnPaintSwapChain = {
-    "d2dOnPaint.swapChain(+0x90)",
-    "49 39 B6 ?? ?? ?? ?? 0F 85",
-    0x80, 3, 4, false, 0x90, true, 0, 0
-};
-
-constexpr AbiOffsetProbe kProbeOnPaintEngine = {
-    "d2dOnPaint.d2dEngine(+0x40)",
-    "49 8B 7E ?? 0F B6 47 ??",
-    0x80, 3, 1, false, 0x40, true, 0, 0
-};
-
-constexpr AbiOffsetProbe kProbePresentPending = {
-    "d2dPresent.pending(+0x88)",
-    "C6 81 ?? ?? ?? ?? 00 48 8B 41 ?? 80 78 ?? 00",
-    0x40, 2, 4, false, 0x88, true, 0, 0
-};
-
 constexpr AbiOffsetProbe kProbePumpSleepCmp10 = {
     "pump.sleep10ms",
     "83 F8 0A 73 ?? B9 0A 00 00 00 2B C8",
     0x40, 0, 0, false, 0, true, 0, 0
 };
 
-constexpr AbiOffsetProbe kProbePresentWindowSize = {
-    "d2dPresent.window(+0x30)+rect(+0xC0..+0xCC)",
-    "48 8B 47 ?? 45 33 ED 41 8B F5 44 8B B0 C8 00 00 00 44 2B B0 C0 00 00 00",
-    0xC0, 3, 1, false, 0x30, true, 0, 0
-};
-
-constexpr AbiOffsetProbe kProbePresentDirtyRgn = {
-    "d2dPresent.dirtyRgn(+0xA0)->hrgn(+0x20)",
-    "48 8B 9F ?? ?? ?? ?? 48 8B 4B 20 FF 15",
-    0x420, 3, 4, false, 0xA0, true, 0, 0
-};
-
-constexpr AbiOffsetProbe kProbePresentScrollRect = {
-    "d2dPresent.scrollRect(+0xA8)",
-    "48 8D 9F ?? ?? ?? ?? 83 7C 24 40 00",
-    0x80, 3, 4, false, 0xA8, true, 0, 0
-};
-
-constexpr AbiOffsetProbe kProbeResizeSwapChainCall = {
-    "d2dResize.swapChain(+0x90)+ResizeBuffers(+0x68)",
-    "48 8B 89 ?? ?? ?? ?? 48 85 C9 0F 84",
-    0x40, 3, 4, false, 0x90, true, 0, 0
-};
-
-constexpr AbiOffsetProbe kProbeReleaseSwapChain = {
-    "d2dReleaseDevRes.swapChain(+0x90)",
-    "48 8B 8F ?? ?? ?? ?? 48 85 C9 74 06 48 8B 01 FF 50 10 48 89 AF 90 00 00 00",
-    0x130, 3, 4, false, 0x90, true, 0, 0
-};
-
-constexpr uint32_t kNativeTimerIntervalMs = 10;
 constexpr size_t kSchedulerRtArrayOffset = 0x10;
 constexpr size_t kSchedulerRtCountOffset = 0x18;
 constexpr size_t kSchedulerLastPresentOffset = 0x28;
 constexpr size_t kTimerIfaceOffset = 0x30;
-constexpr size_t kRtWindowOffset = 0x30;
-constexpr size_t kRtDpiObjOffset = 0x38;
-constexpr size_t kRtEngineOffset = 0x40;
 constexpr size_t kRtPendingPresentOffset = 0x88;
-constexpr size_t kRtSwapChainOffset = 0x90;
-constexpr size_t kRtDirtyRgnOffset = 0xA0;
-constexpr size_t kRtScrollRectOffset = 0xA8;
-constexpr size_t kRtScrollOffsetOffset = 0xB8;
-constexpr size_t kWindowRectLeftOffset = 0xC0;
-constexpr size_t kWindowRectTopOffset = 0xC4;
-constexpr size_t kWindowRectRightOffset = 0xC8;
-constexpr size_t kWindowRectBottomOffset = 0xCC;
-constexpr size_t kDirtyRgnHrgnOffset = 0x20;
-constexpr size_t kEngineFlipModelOffset = 0x41;
-constexpr uint32_t kDxgiSwapEffectFlipSequential = 3;
-constexpr uint32_t kDxgiSwapEffectFlipDiscard = 4;
-constexpr size_t kMaxFlipTargets = 128;
 
-struct DxgiSwapChainDesc1 {
-    uint32_t width;
-    uint32_t height;
-    uint32_t format;
-    int32_t stereo;
-    uint32_t sampleCount;
-    uint32_t sampleQuality;
-    uint32_t bufferUsage;
-    uint32_t bufferCount;
-    uint32_t scaling;
-    uint32_t swapEffect;
-    uint32_t alphaMode;
-    uint32_t flags;
-};
-static_assert(sizeof(DxgiSwapChainDesc1) == 48, "DXGI_SWAP_CHAIN_DESC1 layout mismatch");
-
-struct FlipRtEntry {
-    void* rt = nullptr;
-    void* swapChain = nullptr;
-    uint32_t width = 0;
-    uint32_t height = 0;
-    bool needsFullPresent = true;
-    bool flipFailed = false;
-};
+constexpr UINT kWmVBlankTick = WM_APP + 0x41;
+constexpr UINT kWmDestroyPacer = WM_APP + 0x42;
+constexpr wchar_t kPacerWndClass[] = L"SomfSmoothVBlankPacerWnd";
 
 using D2DOnTimerFn = void (*)(void*);
 using D2DPresentFn = void (*)(void*);
-using D2DOnPaintFn = void (*)(void*);
-using D2DResizeSwapChainFn = bool (*)(void*, const void*);
-using D2DReleaseDevResFn = void (*)(void*);
-using GuiCreateTimerFn = void* (*)(void*, uint32_t);
 using PumpAndSleepFn = bool (*)(void*, bool);
 using ProfileTimeFn = double (*)();
 using GetGuiFn = void* (*)();
-using TimePeriodFn = UINT (WINAPI*)(UINT);
-using GetRgnBoxFn = int (WINAPI*)(HRGN, LPRECT);
-using SetRectRgnFn = BOOL (WINAPI*)(HRGN, int, int, int, int);
+using DwmFlushFn = HRESULT (WINAPI*)();
+using DwmGetTimingFn = HRESULT (WINAPI*)(HWND, DWM_TIMING_INFO*);
 
 HookHandle g_d2dOnTimerHook;
-HookHandle g_guiCreateTimerHook;
-HookHandle g_d2dOnPaintHook;
-HookHandle g_d2dPresentHook;
-HookHandle g_d2dResizeHook;
 HookHandle g_pumpSleepHook;
 
 ProfileTimeFn* g_profileTimeIatSlot = nullptr;
 D2DPresentFn g_rawD2DPresentFn = nullptr;
-D2DReleaseDevResFn g_d2dReleaseDevResFn = nullptr;
 GetGuiFn g_getGuiFn = nullptr;
 TIMERPROC g_cclTimerProcFn = nullptr;
-TimePeriodFn g_timeBeginPeriodFn = nullptr;
-TimePeriodFn g_timeEndPeriodFn = nullptr;
-GetRgnBoxFn g_getRgnBoxFn = nullptr;
-SetRectRgnFn g_setRectRgnFn = nullptr;
+DwmFlushFn g_dwmFlushFn = nullptr;
+DwmGetTimingFn g_dwmGetTimingFn = nullptr;
 
 std::atomic<bool> g_modEnabled{false};
 std::atomic<int> g_fpsMode{0};
 std::atomic<bool> g_dragBoost{false};
-std::atomic<bool> g_flipModelRequested{false};
-std::atomic<bool> g_highResClockActive{false};
-std::atomic<bool> g_timerPatchReady{false};
+std::atomic<bool> g_timerDispatchReady{false};
 std::atomic<size_t> g_iguiSharedTimerOff{0x20};
 std::atomic<size_t> g_timerIdFromIfaceOff{0x40};
-std::atomic<uint32_t> g_desiredTimerMs{kNativeTimerIntervalMs};
-std::atomic<uint32_t> g_appliedTimerMs{kNativeTimerIntervalMs};
-std::atomic<uint32_t> g_restoreGen{0};
-std::atomic<bool> g_restoreDetachScheduled{false};
 
-// Flip Model 首帧全量呈现 + ResizeBuffers 复位 + 边界守卫状态（修复宿主 0x887A0001 Bug）
-std::atomic<int> g_nativeFlipFlag{-1}; // -1=未探测, 0=宿主原生关闭, 1=宿主原生开启(如 Studio Pro.settings)
-std::atomic<uint8_t*> g_d2dEnginePtr{nullptr};
-SRWLOCK g_flipTableLock = SRWLOCK_INIT;
-FlipRtEntry g_flipTable[kMaxFlipTargets] = {};
-std::atomic<int> g_flipLogBudget{6};
+// DWM 硬件 VBlank 节拍器状态（解决 Windows 11 SetTimer 10ms 截断与 7~22ms 抖动）
+SRWLOCK g_pacerLock = SRWLOCK_INIT;
+HANDLE g_pacerThread = nullptr;
+HANDLE g_pacerStopEvent = nullptr;
+std::atomic<HWND> g_pacerHwnd{nullptr};
+std::atomic<DWORD> g_uiThreadId{0};
+std::atomic<bool> g_pacerClassRegistered{false};
+std::atomic<bool> g_pacerRunning{false};
+std::atomic<bool> g_tickQueued{false};
+std::atomic<double> g_lastVBlankSec{0.0};
 
-void ResolveGdiRgnFns() noexcept {
-    if (g_getRgnBoxFn && g_setRectRgnFn) return;
-    HMODULE gdi = GetModuleHandleW(L"gdi32.dll");
-    if (!gdi) {
-        gdi = LoadLibraryW(L"gdi32.dll");
+thread_local bool t_inVBlankTick = false;
+
+HMODULE GetSelfModuleHandle() noexcept {
+    HMODULE mod = nullptr;
+    GetModuleHandleExW(
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+        reinterpret_cast<LPCWSTR>(&GetSelfModuleHandle),
+        &mod);
+    return mod ? mod : GetModuleHandleW(nullptr);
+}
+
+bool ResolveDwmFunctions() noexcept {
+    if (g_dwmFlushFn) return true;
+    HMODULE dwm = GetModuleHandleW(L"dwmapi.dll");
+    if (!dwm) {
+        dwm = LoadLibraryW(L"dwmapi.dll");
     }
-    if (gdi) {
-        g_getRgnBoxFn = reinterpret_cast<GetRgnBoxFn>(GetProcAddress(gdi, "GetRgnBox"));
-        g_setRectRgnFn = reinterpret_cast<SetRectRgnFn>(GetProcAddress(gdi, "SetRectRgn"));
-    }
+    if (!dwm) return false;
+    g_dwmFlushFn = reinterpret_cast<DwmFlushFn>(GetProcAddress(dwm, "DwmFlush"));
+    g_dwmGetTimingFn = reinterpret_cast<DwmGetTimingFn>(GetProcAddress(dwm, "DwmGetCompositionTimingInfo"));
+    return g_dwmFlushFn != nullptr;
 }
 
-bool QuerySwapChainDesc1(void* swapChain, DxgiSwapChainDesc1& outDesc) noexcept {
-    if (!swapChain) return false;
-    auto* vtbl = *reinterpret_cast<void***>(swapChain);
-    if (!vtbl || !vtbl[18]) return false;
-    using GetDesc1Fn = HRESULT (STDMETHODCALLTYPE*)(void*, DxgiSwapChainDesc1*);
-    auto fn = reinterpret_cast<GetDesc1Fn>(vtbl[18]);
-    return SUCCEEDED(fn(swapChain, &outDesc));
-}
-
-bool IsFlipSwapEffect(uint32_t swapEffect) noexcept {
-    return swapEffect == kDxgiSwapEffectFlipSequential || swapEffect == kDxgiSwapEffectFlipDiscard;
-}
-
-float GetRtDpiScale(uint8_t* rtBase) noexcept {
-    void* dpiObj = rtBase + kRtDpiObjOffset;
-    auto* vtbl = *reinterpret_cast<void***>(dpiObj);
-    if (!vtbl || !vtbl[2]) return 1.0f;
-    using GetScaleFn = float (*)(void*);
-    return reinterpret_cast<GetScaleFn>(vtbl[2])(dpiObj);
-}
-
-int RoundScaledCoord(int logical, float scale) noexcept {
-    if (scale == 1.0f) return logical;
-    const float v = static_cast<float>(logical) * scale;
-    return static_cast<int>(logical >= 0 ? (v + 0.5f) : (v - 0.5f));
-}
-
-HRGN GetRtDirtyHrgn(uint8_t* rtBase) noexcept {
-    auto* dirtyObj = *reinterpret_cast<uint8_t**>(rtBase + kRtDirtyRgnOffset);
-    if (!dirtyObj) return nullptr;
-    return *reinterpret_cast<HRGN*>(dirtyObj + kDirtyRgnHrgnOffset);
-}
-
-void ResetRtDirtyAndScroll(uint8_t* rtBase) noexcept {
-    std::memset(rtBase + kRtScrollRectOffset, 0, sizeof(RECT));
-    std::memset(rtBase + kRtScrollOffsetOffset, 0, sizeof(POINT));
-    ResolveGdiRgnFns();
-    if (g_setRectRgnFn) {
-        HRGN hrgn = GetRtDirtyHrgn(rtBase);
-        if (hrgn) {
-            g_setRectRgnFn(hrgn, 0, 0, 0, 0);
+double QueryDwmRefreshHz() noexcept {
+    if (!g_dwmGetTimingFn) return 60.0;
+    DWM_TIMING_INFO ti{};
+    ti.cbSize = sizeof(ti);
+    if (SUCCEEDED(g_dwmGetTimingFn(nullptr, &ti)) &&
+        ti.rateCompose.uiDenominator > 0 &&
+        ti.rateCompose.uiNumerator > 0) {
+        const double hz = static_cast<double>(ti.rateCompose.uiNumerator) /
+                          static_cast<double>(ti.rateCompose.uiDenominator);
+        if (hz >= 24.0 && hz <= 500.0) {
+            return hz;
         }
     }
+    return 60.0;
 }
 
-FlipRtEntry* FindOrCreateFlipEntryLocked(void* rt) noexcept {
-    FlipRtEntry* freeSlot = nullptr;
-    for (auto& e : g_flipTable) {
-        if (e.rt == rt) return &e;
-        if (!freeSlot && e.rt == nullptr) freeSlot = &e;
-    }
-    if (freeSlot) {
-        freeSlot->rt = rt;
-        freeSlot->swapChain = nullptr;
-        freeSlot->width = 0;
-        freeSlot->height = 0;
-        freeSlot->needsFullPresent = true;
-        freeSlot->flipFailed = false;
-        return freeSlot;
-    }
-    return nullptr;
-}
-
-void MarkRtNeedsFullPresent(void* rt) noexcept {
-    if (!rt) return;
-    AcquireSRWLockExclusive(&g_flipTableLock);
-    if (FlipRtEntry* e = FindOrCreateFlipEntryLocked(rt)) {
-        e->needsFullPresent = true;
-    }
-    ReleaseSRWLockExclusive(&g_flipTableLock);
-}
-
-void MarkRtFlipFailed(void* rt) noexcept {
-    if (!rt) return;
-    AcquireSRWLockExclusive(&g_flipTableLock);
-    if (FlipRtEntry* e = FindOrCreateFlipEntryLocked(rt)) {
-        e->flipFailed = true;
-        e->needsFullPresent = true;
-        e->swapChain = nullptr;
-    }
-    ReleaseSRWLockExclusive(&g_flipTableLock);
-}
-
-bool IsRtFlipFailed(void* rt) noexcept {
-    if (!rt) return false;
-    bool failed = false;
-    AcquireSRWLockShared(&g_flipTableLock);
-    for (const auto& e : g_flipTable) {
-        if (e.rt == rt) {
-            failed = e.flipFailed;
-            break;
+uint32_t ComputeVBlankDivisor(int mode, double refreshHz) noexcept {
+    switch (mode) {
+        case 1: {
+            // 60Hz VBlank 对齐：严格使用整数分频，消除 120/144/165Hz 上的 3:2 拍频抖动
+            const long div = std::lround(refreshHz / 60.0);
+            return static_cast<uint32_t>(div < 1 ? 1 : div);
         }
-    }
-    ReleaseSRWLockShared(&g_flipTableLock);
-    return failed;
-}
-
-bool CheckAndUpdateNeedsFullPresent(void* rt, void* swapChain, uint32_t w, uint32_t h) noexcept {
-    bool needsFull = true;
-    AcquireSRWLockExclusive(&g_flipTableLock);
-    if (FlipRtEntry* e = FindOrCreateFlipEntryLocked(rt)) {
-        needsFull = e->needsFullPresent ||
-                    e->swapChain != swapChain ||
-                    e->width != w ||
-                    e->height != h;
-        e->swapChain = swapChain;
-        e->width = w;
-        e->height = h;
-        e->needsFullPresent = false;
-    }
-    ReleaseSRWLockExclusive(&g_flipTableLock);
-    return needsFull;
-}
-
-void RecordNativeFlipEngine(uint8_t* d2dEngine) noexcept {
-    if (!d2dEngine) return;
-    g_d2dEnginePtr.store(d2dEngine, std::memory_order_release);
-    int expectedNative = -1;
-    if (g_nativeFlipFlag.load(std::memory_order_acquire) < 0) {
-        g_nativeFlipFlag.compare_exchange_strong(
-            expectedNative,
-            static_cast<int>(d2dEngine[kEngineFlipModelOffset] != 0 ? 1 : 0),
-            std::memory_order_release,
-            std::memory_order_acquire);
+        case 2:
+            // 显示器原生 VBlank 1:1 满刷同步（165Hz->165, 144Hz->144, 120Hz->120, 60Hz->60）
+            return 1;
+        case 3:
+            // 显示器半刷新率 1:2 节能同步（高刷屏减半负载且保持绝对均匀间隔）
+            return (refreshHz >= 90.0) ? 2u : 1u;
+        default:
+            return 1;
     }
 }
 
-bool IsFlipDesiredNow() noexcept {
-    return g_flipModelRequested.load(std::memory_order_acquire) ||
-           g_nativeFlipFlag.load(std::memory_order_acquire) == 1;
-}
-
-void ResolveWinmmTimePeriod() noexcept {
-    if (g_timeBeginPeriodFn && g_timeEndPeriodFn) return;
-    HMODULE winmm = GetModuleHandleW(L"winmm.dll");
-    if (!winmm) {
-        winmm = LoadLibraryW(L"winmm.dll");
-    }
-    if (winmm) {
-        g_timeBeginPeriodFn = reinterpret_cast<TimePeriodFn>(GetProcAddress(winmm, "timeBeginPeriod"));
-        g_timeEndPeriodFn = reinterpret_cast<TimePeriodFn>(GetProcAddress(winmm, "timeEndPeriod"));
-    }
-}
-
-void SetHighResClock(bool enable) noexcept {
-    ResolveWinmmTimePeriod();
-    if (!g_timeBeginPeriodFn || !g_timeEndPeriodFn) return;
-    if (enable) {
-        if (!g_highResClockActive.exchange(true, std::memory_order_acq_rel)) {
-            if (g_timeBeginPeriodFn(1) != 0) {
-                g_highResClockActive.store(false, std::memory_order_release);
+void PresentAllPending(void* scheduler, double now) noexcept {
+    if (!scheduler || !g_rawD2DPresentFn) return;
+    auto* base = static_cast<uint8_t*>(scheduler);
+    void** rtArray = *reinterpret_cast<void***>(base + kSchedulerRtArrayOffset);
+    uint32_t rtCount = 0;
+    std::memcpy(&rtCount, base + kSchedulerRtCountOffset, sizeof(rtCount));
+    if (rtArray && rtCount > 0 && rtCount <= 256) {
+        for (uint32_t i = 0; i < rtCount; ++i) {
+            void* rt = rtArray[i];
+            if (!rt) continue;
+            if (*(static_cast<const uint8_t*>(rt) + kRtPendingPresentOffset) != 0) {
+                g_rawD2DPresentFn(rt);
             }
         }
-    } else {
-        if (g_highResClockActive.exchange(false, std::memory_order_acq_rel)) {
-            g_timeEndPeriodFn(1);
-        }
     }
+    std::memcpy(base + kSchedulerLastPresentOffset, &now, sizeof(now));
 }
 
-uint32_t TargetTimerIntervalMsForMode(int mode) noexcept {
-    switch (mode) {
-        case 1: return 4; // 真 60Hz 对齐（消除 10ms/16.67ms 混叠，不再跌到 50/32 FPS）
-        case 2: return 4; // 120Hz 高刷平滑
-        case 3: return 3; // 144Hz+ 超高刷
-        case 4: return 2; // 无上限即时刷新
-        default: return kNativeTimerIntervalMs;
-    }
-}
-
-double TargetPresentIntervalSecForMode(int mode) noexcept {
-    switch (mode) {
-        case 1: return 0.0155; // ~60-64 FPS（留 1.1ms 余量消除与 4ms 定时器的相位混叠）
-        case 2: return 0.0078; // ~120 FPS
-        case 3: return 0.0062; // ~144-160 FPS
-        case 4: return 0.0;    // 无节流，每帧脏即呈现
-        default: return 1.0 / 60.0;
-    }
-}
-
-// 仅在主 UI 线程调用：原地热更新宿主全局共享 Win32 SetTimer 周期（不改 Timer ID，关闭时恢复 10ms）
-void SyncSharedTimerOnUiThread() noexcept {
-    if (!g_timerPatchReady.load(std::memory_order_acquire) || !g_getGuiFn || !g_cclTimerProcFn) {
+void FireHostSharedTimerOnUiThread() noexcept {
+    if (!g_timerDispatchReady.load(std::memory_order_acquire) || !g_getGuiFn || !g_cclTimerProcFn) {
         return;
     }
-    const uint32_t desired = g_desiredTimerMs.load(std::memory_order_acquire);
-    const uint32_t applied = g_appliedTimerMs.load(std::memory_order_acquire);
-    if (desired == applied) {
-        return;
-    }
-
     void* igui = g_getGuiFn();
     if (!igui) return;
     void* sharedTimerIface = *reinterpret_cast<void**>(
@@ -466,27 +214,172 @@ void SyncSharedTimerOnUiThread() noexcept {
         sizeof(timerId));
     if (timerId == 0) return;
 
-    if (SetTimer(nullptr, timerId, desired, g_cclTimerProcFn) != 0) {
-        g_appliedTimerMs.store(desired, std::memory_order_release);
-    }
+    t_inVBlankTick = true;
+    g_cclTimerProcFn(nullptr, WM_TIMER, timerId, GetTickCount());
+    t_inVBlankTick = false;
 }
 
-void UiFinalizeTimerRestoreTask(void* userData) {
-    const uint32_t expectedGen = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(userData));
-    g_restoreDetachScheduled.store(false, std::memory_order_release);
-    if (g_fpsMode.load(std::memory_order_acquire) == 0 &&
-        g_restoreGen.load(std::memory_order_acquire) == expectedGen) {
-        SyncSharedTimerOnUiThread();
-        if (g_appliedTimerMs.load(std::memory_order_acquire) == kNativeTimerIntervalMs) {
-            HookRegistry::SetHookEnabled(g_d2dOnTimerHook, false);
+LRESULT CALLBACK PacerWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == kWmVBlankTick) {
+        g_tickQueued.store(false, std::memory_order_release);
+        if (!t_inVBlankTick &&
+            g_modEnabled.load(std::memory_order_acquire) &&
+            g_fpsMode.load(std::memory_order_acquire) > 0) {
+            FireHostSharedTimerOnUiThread();
+        }
+        return 0;
+    }
+    if (msg == kWmDestroyPacer) {
+        if (g_pacerHwnd.load(std::memory_order_acquire) == hwnd) {
+            g_pacerHwnd.store(nullptr, std::memory_order_release);
+        }
+        DestroyWindow(hwnd);
+        return 0;
+    }
+    if (msg == WM_NCDESTROY) {
+        if (g_pacerHwnd.load(std::memory_order_acquire) == hwnd) {
+            g_pacerHwnd.store(nullptr, std::memory_order_release);
         }
     }
+    return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-void CallD2DPresent(void* rt) noexcept {
-    if (!rt || !g_rawD2DPresentFn) return;
-    // 经原始入口调用：启用 Flip 守卫时自动经过 DetourD2DPresent，避免绕过首帧/边界校验
-    g_rawD2DPresentFn(rt);
+void EnsurePacerWindowOnUiThread() noexcept {
+    if (g_pacerHwnd.load(std::memory_order_acquire) != nullptr) {
+        return;
+    }
+    HMODULE inst = GetSelfModuleHandle();
+    if (!g_pacerClassRegistered.load(std::memory_order_acquire)) {
+        WNDCLASSEXW wc{};
+        wc.cbSize = sizeof(wc);
+        wc.lpfnWndProc = &PacerWndProc;
+        wc.hInstance = inst;
+        wc.lpszClassName = kPacerWndClass;
+        if (RegisterClassExW(&wc) != 0 || GetLastError() == ERROR_CLASS_ALREADY_EXISTS) {
+            g_pacerClassRegistered.store(true, std::memory_order_release);
+        }
+    }
+    HWND hwnd = CreateWindowExW(
+        0, kPacerWndClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, inst, nullptr);
+    if (hwnd) {
+        g_uiThreadId.store(GetCurrentThreadId(), std::memory_order_release);
+        g_pacerHwnd.store(hwnd, std::memory_order_release);
+    }
+}
+
+DWORD WINAPI DwmPacerThreadProc(LPVOID) {
+    double cachedHz = QueryDwmRefreshHz();
+    uint64_t vblankCount = 0;
+    uint64_t nextHzRefresh = 120;
+
+    while (g_pacerStopEvent && WaitForSingleObject(g_pacerStopEvent, 0) == WAIT_TIMEOUT) {
+        const int mode = g_fpsMode.load(std::memory_order_acquire);
+        if (!g_modEnabled.load(std::memory_order_acquire) || mode <= 0) {
+            break;
+        }
+
+        const HRESULT hr = g_dwmFlushFn ? g_dwmFlushFn() : E_FAIL;
+        if (FAILED(hr)) {
+            // DWM 暂时不可用（如远程桌面/锁屏），安全退让避免空转
+            if (WaitForSingleObject(g_pacerStopEvent, 16) != WAIT_TIMEOUT) {
+                break;
+            }
+            continue;
+        }
+
+        if (WaitForSingleObject(g_pacerStopEvent, 0) != WAIT_TIMEOUT) {
+            break;
+        }
+
+        ++vblankCount;
+        if (vblankCount >= nextHzRefresh) {
+            cachedHz = QueryDwmRefreshHz();
+            nextHzRefresh = vblankCount + static_cast<uint64_t>(cachedHz >= 24.0 ? cachedHz : 60.0);
+        }
+
+        const uint32_t divisor = ComputeVBlankDivisor(mode, cachedHz);
+        if (divisor > 1 && (vblankCount % divisor) != 0) {
+            continue;
+        }
+
+        HWND hwnd = g_pacerHwnd.load(std::memory_order_acquire);
+        if (!hwnd || !IsWindow(hwnd)) {
+            continue;
+        }
+
+        // 严格单帧合并投递：UI 线程繁忙时绝不堆积消息队列
+        if (!g_tickQueued.exchange(true, std::memory_order_acq_rel)) {
+            if (!PostMessageW(hwnd, kWmVBlankTick, 0, 0)) {
+                g_tickQueued.store(false, std::memory_order_release);
+            }
+        }
+    }
+
+    g_pacerRunning.store(false, std::memory_order_release);
+    g_tickQueued.store(false, std::memory_order_release);
+    return 0;
+}
+
+void StartPacerThreadIfNeeded() noexcept {
+    if (!g_timerDispatchReady.load(std::memory_order_acquire)) return;
+    if (!ResolveDwmFunctions()) return;
+    if (g_pacerHwnd.load(std::memory_order_acquire) == nullptr) return;
+
+    AcquireSRWLockExclusive(&g_pacerLock);
+    if (g_pacerThread != nullptr) {
+        if (WaitForSingleObject(g_pacerThread, 0) == WAIT_OBJECT_0) {
+            CloseHandle(g_pacerThread);
+            g_pacerThread = nullptr;
+        } else {
+            ReleaseSRWLockExclusive(&g_pacerLock);
+            return;
+        }
+    }
+    if (!g_pacerStopEvent) {
+        g_pacerStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    } else {
+        ResetEvent(g_pacerStopEvent);
+    }
+    if (g_pacerStopEvent) {
+        g_tickQueued.store(false, std::memory_order_release);
+        g_pacerRunning.store(true, std::memory_order_release);
+        g_pacerThread = CreateThread(nullptr, 0, &DwmPacerThreadProc, nullptr, 0, nullptr);
+        if (g_pacerThread) {
+            SetThreadPriority(g_pacerThread, THREAD_PRIORITY_ABOVE_NORMAL);
+        } else {
+            g_pacerRunning.store(false, std::memory_order_release);
+        }
+    }
+    ReleaseSRWLockExclusive(&g_pacerLock);
+}
+
+void StopPacerThread(bool closeEvent) noexcept {
+    HANDLE threadToJoin = nullptr;
+    AcquireSRWLockExclusive(&g_pacerLock);
+    if (g_pacerStopEvent) {
+        SetEvent(g_pacerStopEvent);
+    }
+    threadToJoin = g_pacerThread;
+    g_pacerThread = nullptr;
+    ReleaseSRWLockExclusive(&g_pacerLock);
+
+    if (threadToJoin) {
+        WaitForSingleObject(threadToJoin, 150);
+        CloseHandle(threadToJoin);
+    }
+
+    g_pacerRunning.store(false, std::memory_order_release);
+    g_tickQueued.store(false, std::memory_order_release);
+    g_lastVBlankSec.store(0.0, std::memory_order_release);
+
+    if (closeEvent) {
+        AcquireSRWLockExclusive(&g_pacerLock);
+        if (g_pacerStopEvent) {
+            CloseHandle(g_pacerStopEvent);
+            g_pacerStopEvent = nullptr;
+        }
+        ReleaseSRWLockExclusive(&g_pacerLock);
+    }
 }
 
 void DetourD2DPresentOnTimer(void* scheduler) {
@@ -494,73 +387,45 @@ void DetourD2DPresentOnTimer(void* scheduler) {
     auto origFn = g_d2dOnTimerHook.Next<D2DOnTimerFn>();
     if (!origFn) return;
 
-    // 在主 UI 线程原地同步全局共享 SetTimer 周期（含关闭时的 10ms 还原）
-    SyncSharedTimerOnUiThread();
-
     const int mode = g_fpsMode.load(std::memory_order_relaxed);
     if (!guard.ShouldRun() || mode <= 0 || !scheduler || !g_profileTimeIatSlot || !*g_profileTimeIatSlot) {
         origFn(scheduler);
-        if (mode == 0 && g_appliedTimerMs.load(std::memory_order_acquire) == kNativeTimerIntervalMs &&
-            !g_restoreDetachScheduled.exchange(true, std::memory_order_acq_rel)) {
-            const uint32_t gen = g_restoreGen.load(std::memory_order_acquire);
-            if (HostBridge::EnsureUiDispatcherOnCurrentThread()) {
-                if (!HostBridge::PostUiTask(
-                        &UiFinalizeTimerRestoreTask,
-                        reinterpret_cast<void*>(static_cast<uintptr_t>(gen)),
-                        80)) {
-                    g_restoreDetachScheduled.store(false, std::memory_order_release);
-                }
-            } else {
-                g_restoreDetachScheduled.store(false, std::memory_order_release);
-            }
-        }
         return;
     }
 
-    auto* base = static_cast<uint8_t*>(scheduler);
+    // 首次在主 UI 线程创建隐藏消息窗并拉起 DWM VBlank 节拍线程
+    if (g_pacerHwnd.load(std::memory_order_acquire) == nullptr) {
+        EnsurePacerWindowOnUiThread();
+    }
+    if (!g_pacerRunning.load(std::memory_order_acquire)) {
+        StartPacerThreadIfNeeded();
+    }
+
     const double now = (*g_profileTimeIatSlot)();
-    double lastPresent = 0.0;
-    std::memcpy(&lastPresent, base + kSchedulerLastPresentOffset, sizeof(lastPresent));
 
-    double intervalSec = TargetPresentIntervalSecForMode(mode);
-    // 拖拽/缩放防卡顿：鼠标左键按住拖动分割条或视口期间不跳过任何待提交帧
-    if (intervalSec > 0.0 && g_dragBoost.load(std::memory_order_relaxed) &&
-        (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0) {
-        intervalSec = 0.0;
-    }
-
-    if (intervalSec > 0.0 && now <= lastPresent + intervalSec) {
+    if (t_inVBlankTick) {
+        // 硬件 DWM VBlank 驱动：严格 1:1 / 1:N 同步呈现，零相位漂移
+        PresentAllPending(scheduler, now);
+        g_lastVBlankSec.store(now, std::memory_order_release);
         return;
     }
 
-    void** rtArray = *reinterpret_cast<void***>(base + kSchedulerRtArrayOffset);
-    uint32_t rtCount = 0;
-    std::memcpy(&rtCount, base + kSchedulerRtCountOffset, sizeof(rtCount));
-    if (rtArray && rtCount > 0 && rtCount <= 256) {
-        for (uint32_t i = 0; i < rtCount; ++i) {
-            void* rt = rtArray[i];
-            if (!rt) continue;
-            if (*(static_cast<const uint8_t*>(rt) + kRtPendingPresentOffset) != 0) {
-                CallD2DPresent(rt);
-            }
+    // 原生 Win32 WM_TIMER（7~22ms 抖动）：当 VBlank 节拍器健康运行时抑制异步插帧，避免破坏均匀帧步调
+    if (g_pacerRunning.load(std::memory_order_acquire)) {
+        const double lastVb = g_lastVBlankSec.load(std::memory_order_acquire);
+        if (lastVb > 0.0 && (now - lastVb) < 0.050) {
+            return;
         }
     }
 
-    std::memcpy(base + kSchedulerLastPresentOffset, &now, sizeof(now));
-}
-
-void* DetourGuiCreateTimer(void* igui, uint32_t intervalMs) {
-    ScopedHookCall guard(g_guiCreateTimerHook);
-    auto origFn = g_guiCreateTimerHook.Next<GuiCreateTimerFn>();
-    if (!origFn) return nullptr;
-
-    uint32_t effectiveMs = intervalMs;
-    const int mode = g_fpsMode.load(std::memory_order_relaxed);
-    if (guard.ShouldRun() && mode > 0 && intervalMs == kNativeTimerIntervalMs) {
-        effectiveMs = TargetTimerIntervalMsForMode(mode);
-        g_appliedTimerMs.store(effectiveMs, std::memory_order_release);
+    // 兜底路径（如模态菜单阻塞 PostMessage 超过 50ms，或无 DWM 环境）
+    double lastPresent = 0.0;
+    std::memcpy(&lastPresent, static_cast<const uint8_t*>(scheduler) + kSchedulerLastPresentOffset, sizeof(lastPresent));
+    const bool dragging = g_dragBoost.load(std::memory_order_relaxed) &&
+                          (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+    if (dragging || now > lastPresent + 0.0155) {
+        PresentAllPending(scheduler, now);
     }
-    return origFn(igui, effectiveMs);
 }
 
 bool DetourPumpAndSleep10ms(void* app, bool throttleSleep) {
@@ -576,213 +441,15 @@ bool DetourPumpAndSleep10ms(void* app, bool throttleSleep) {
     return origFn(app, throttleSleep);
 }
 
-void DetourD2DOnPaint(void* renderTarget) {
-    ScopedHookCall guard(g_d2dOnPaintHook);
-    auto origFn = g_d2dOnPaintHook.Next<D2DOnPaintFn>();
-    if (!origFn) return;
-    if (!guard.ShouldRun() || !renderTarget) {
-        origFn(renderTarget);
-        return;
-    }
-
-    auto* rtBase = static_cast<uint8_t*>(renderTarget);
-    auto* d2dEngine = *reinterpret_cast<uint8_t**>(rtBase + kRtEngineOffset);
-    if (!d2dEngine) {
-        origFn(renderTarget);
-        return;
-    }
-
-    RecordNativeFlipEngine(d2dEngine);
-    const bool wantFlip = IsFlipDesiredNow();
-
-    void* existingSwapChain = *reinterpret_cast<void**>(rtBase + kRtSwapChainOffset);
-    if (existingSwapChain != nullptr && g_d2dReleaseDevResFn) {
-        DxgiSwapChainDesc1 desc{};
-        if (QuerySwapChainDesc1(existingSwapChain, desc)) {
-            const bool isFlip = IsFlipSwapEffect(desc.swapEffect);
-            // 运行时无缝热切换：允许已打开的主窗口立即升级到 Flip Model 或退回原生 DISCARD
-            if ((wantFlip && !isFlip && !IsRtFlipFailed(renderTarget)) ||
-                (!wantFlip && isFlip)) {
-                g_d2dReleaseDevResFn(renderTarget);
-                existingSwapChain = *reinterpret_cast<void**>(rtBase + kRtSwapChainOffset);
-            }
-        }
-    }
-
-    if (existingSwapChain == nullptr) {
-        const uint8_t targetFlag = (wantFlip && !IsRtFlipFailed(renderTarget)) ? 1 : 0;
-        d2dEngine[kEngineFlipModelOffset] = targetFlag;
-        // D2DOnPaint 在内部 0x86439 会立刻触发首帧 D2DPresent，必须提前置位首帧全量呈现标记
-        MarkRtNeedsFullPresent(renderTarget);
-        origFn(renderTarget);
-
-        void* createdSwapChain = *reinterpret_cast<void**>(rtBase + kRtSwapChainOffset);
-        if (targetFlag != 0 && createdSwapChain == nullptr) {
-            // 特殊窗口（如分层/透明弹窗）不支持 Flip Model 时自动回退 DISCARD 重建，防止黑屏
-            MarkRtFlipFailed(renderTarget);
-            d2dEngine[kEngineFlipModelOffset] = 0;
-            if (Diagnostics::IsFileLoggingEnabled()) {
-                Diagnostics::LogFormat("SmoothRender: Flip Model fallback to DISCARD for RT 0x%p.", renderTarget);
-            }
-            origFn(renderTarget);
-            d2dEngine[kEngineFlipModelOffset] = wantFlip ? 1 : 0;
-        } else if (targetFlag != 0 && createdSwapChain != nullptr &&
-                   Diagnostics::IsFileLoggingEnabled() &&
-                   g_flipLogBudget.fetch_sub(1, std::memory_order_relaxed) > 0) {
-            Diagnostics::LogFormat("SmoothRender: Flip Model SwapChain ready for RT 0x%p.", renderTarget);
-        }
-        return;
-    }
-
-    d2dEngine[kEngineFlipModelOffset] = wantFlip ? 1 : 0;
-    origFn(renderTarget);
-}
-
-bool DetourD2DResizeSwapChain(void* renderTarget, const void* newSize) {
-    ScopedHookCall guard(g_d2dResizeHook);
-    auto origFn = g_d2dResizeHook.Next<D2DResizeSwapChainFn>();
-    if (!origFn) return false;
-    if (guard.ShouldRun() && renderTarget) {
-        // DXGI 规范：每次 ResizeBuffers 后的首帧必须全量呈现，否则 Present1 返回 0x887A0001
-        MarkRtNeedsFullPresent(renderTarget);
-    }
-    const bool ok = origFn(renderTarget, newSize);
-    if (guard.ShouldRun() && renderTarget) {
-        MarkRtNeedsFullPresent(renderTarget);
-    }
-    return ok;
-}
-
-void DetourD2DPresent(void* renderTarget) {
-    ScopedHookCall guard(g_d2dPresentHook);
-    auto origFn = g_d2dPresentHook.Next<D2DPresentFn>();
-    if (!origFn) return;
-    if (!guard.ShouldRun() || !renderTarget) {
-        origFn(renderTarget);
-        return;
-    }
-
-    auto* rtBase = static_cast<uint8_t*>(renderTarget);
-    auto* d2dEngine = *reinterpret_cast<uint8_t**>(rtBase + kRtEngineOffset);
-    void* swapChain = *reinterpret_cast<void**>(rtBase + kRtSwapChainOffset);
-    if (!d2dEngine || !swapChain) {
-        origFn(renderTarget);
-        return;
-    }
-
-    RecordNativeFlipEngine(d2dEngine);
-    const uint8_t curEngineFlag = d2dEngine[kEngineFlipModelOffset];
-    if (!IsFlipDesiredNow() && curEngineFlag == 0) {
-        origFn(renderTarget);
-        return;
-    }
-
-    DxgiSwapChainDesc1 desc{};
-    const bool gotDesc = QuerySwapChainDesc1(swapChain, desc);
-    const bool isFlip = gotDesc && IsFlipSwapEffect(desc.swapEffect);
-
-    bool forceFullPresent = !isFlip || desc.width == 0 || desc.height == 0;
-    if (!forceFullPresent) {
-        if (CheckAndUpdateNeedsFullPresent(renderTarget, swapChain, desc.width, desc.height)) {
-            forceFullPresent = true;
-        }
-    }
-
-    RECT scrollRect{};
-    POINT scrollOffset{};
-    std::memcpy(&scrollRect, rtBase + kRtScrollRectOffset, sizeof(scrollRect));
-    std::memcpy(&scrollOffset, rtBase + kRtScrollOffsetOffset, sizeof(scrollOffset));
-    const bool hasScroll = (scrollRect.right > scrollRect.left) && (scrollRect.bottom > scrollRect.top);
-
-    if (!forceFullPresent) {
-        // 校验宿主窗口物理尺寸与 SwapChain 后缓冲尺寸是否一致，避免 DPI 舍入或缩放竞态导致脏区越界
-        auto* window = *reinterpret_cast<uint8_t**>(rtBase + kRtWindowOffset);
-        if (!window) {
-            forceFullPresent = true;
-        } else {
-            int32_t wl = 0, wt = 0, wr = 0, wb = 0;
-            std::memcpy(&wl, window + kWindowRectLeftOffset, sizeof(wl));
-            std::memcpy(&wt, window + kWindowRectTopOffset, sizeof(wt));
-            std::memcpy(&wr, window + kWindowRectRightOffset, sizeof(wr));
-            std::memcpy(&wb, window + kWindowRectBottomOffset, sizeof(wb));
-            const int logicalW = wr - wl;
-            const int logicalH = wb - wt;
-            const float dpiScale = GetRtDpiScale(rtBase);
-            const int physW = RoundScaledCoord(logicalW, dpiScale);
-            const int physH = RoundScaledCoord(logicalH, dpiScale);
-            if (logicalW <= 0 || logicalH <= 0 || physW <= 0 || physH <= 0 ||
-                static_cast<uint32_t>(physW) > desc.width ||
-                static_cast<uint32_t>(physH) > desc.height) {
-                forceFullPresent = true;
-            } else {
-                // 校验 ScrollRect 目标矩形与源矩形均严格落在 [0..desc.width, 0..desc.height] 内
-                if (hasScroll) {
-                    const int64_t srcL = static_cast<int64_t>(scrollRect.left) - scrollOffset.x;
-                    const int64_t srcT = static_cast<int64_t>(scrollRect.top) - scrollOffset.y;
-                    const int64_t srcR = static_cast<int64_t>(scrollRect.right) - scrollOffset.x;
-                    const int64_t srcB = static_cast<int64_t>(scrollRect.bottom) - scrollOffset.y;
-                    if ((scrollOffset.x == 0 && scrollOffset.y == 0) ||
-                        scrollRect.left < 0 || scrollRect.top < 0 ||
-                        scrollRect.right > static_cast<LONG>(desc.width) ||
-                        scrollRect.bottom > static_cast<LONG>(desc.height) ||
-                        srcL < 0 || srcT < 0 ||
-                        srcR > static_cast<int64_t>(desc.width) ||
-                        srcB > static_cast<int64_t>(desc.height)) {
-                        forceFullPresent = true;
-                    }
-                }
-
-                // 规避 cclgui 0x85B18 缺陷：脏区全部裁剪为空后会传入 DirtyRectsCount=0 且 pDirtyRects!=NULL 导致 0x887A0001
-                if (!forceFullPresent) {
-                    ResolveGdiRgnFns();
-                    HRGN hrgn = GetRtDirtyHrgn(rtBase);
-                    RECT rgnBox{};
-                    const int rgnType = (hrgn && g_getRgnBoxFn) ? g_getRgnBoxFn(hrgn, &rgnBox) : ERROR;
-                    if (rgnType == NULLREGION && !hasScroll) {
-                        rtBase[kRtPendingPresentOffset] = 0;
-                        return;
-                    }
-                    if (rgnType != NULLREGION && rgnType != ERROR) {
-                        if (rgnBox.right <= 0 || rgnBox.bottom <= 0 ||
-                            rgnBox.left >= logicalW || rgnBox.top >= logicalH) {
-                            forceFullPresent = true;
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (forceFullPresent) {
-        // 走宿主 0x85C0E 分支执行 DXGI 合规的全量 Present(0, 0)，并重置脏区与滚动矩形
-        d2dEngine[kEngineFlipModelOffset] = 0;
-        std::memset(rtBase + kRtScrollRectOffset, 0, sizeof(RECT));
-        std::memset(rtBase + kRtScrollOffsetOffset, 0, sizeof(POINT));
-        origFn(renderTarget);
-        d2dEngine[kEngineFlipModelOffset] = curEngineFlag;
-        ResetRtDirtyAndScroll(rtBase);
-        return;
-    }
-
-    if (curEngineFlag == 0) {
-        d2dEngine[kEngineFlipModelOffset] = 1;
-        origFn(renderTarget);
-        d2dEngine[kEngineFlipModelOffset] = 0;
-        return;
-    }
-
-    origFn(renderTarget);
-}
-
 class SmoothRenderMod final : public IMod {
 public:
     const char* Id() const noexcept override { return "smooth-render"; }
-    const char* DisplayName() const noexcept override { return "Smooth Render (Experimental)"; }
+    const char* DisplayName() const noexcept override { return "Smooth Render (VBlank Paced)"; }
     int Priority() const noexcept override { return 70; }
 
     ModActivationResult Activate(const ModContext& ctx) override {
         ModActivationResult res{};
-        res.abiChecksTotal = 14;
+        res.abiChecksTotal = 6;
         if (!ctx.cclGuiPe || !ctx.cclGuiPe->base) {
             res.status = ModHealthStatus::Skipped;
             res.detail = "cclgui.dll unavailable";
@@ -791,7 +458,7 @@ public:
 
         const auto& guiPe = *ctx.cclGuiPe;
 
-        // 1. D2DPresentScheduler::onTimer（核心帧步调去混叠）
+        // 1. D2DPresentScheduler::onTimer（VBlank 帧步调同步入口）
         bool onTimerReady = false;
         uint8_t* onTimerAddr = SignatureResolver::ResolvePattern(guiPe, kPatD2DPresentOnTimer);
         if (onTimerAddr) {
@@ -821,8 +488,8 @@ public:
             }
         }
 
-        // 2. 共享 10ms SetTimer 热调频（IGUI::addTimerTask + Timer::create + CCLGetGUI）
-        bool timerBoostReady = false;
+        // 2. 只读探针解析共享定时器派发入口（不修改 Win32 SetTimer，完全由 DWM VBlank 驱动）
+        bool timerProbeReady = false;
         uint8_t* addTaskAddr = SignatureResolver::ResolvePattern(guiPe, kPatGuiAddTimerTask);
         uint8_t* createTimerAddr = SignatureResolver::ResolvePattern(guiPe, kPatGuiCreateTimer);
         g_getGuiFn = reinterpret_cast<GetGuiFn>(GetProcAddress(guiPe.module, "CCLGetGUI"));
@@ -847,68 +514,12 @@ public:
                 g_timerIdFromIfaceOff.store(
                     static_cast<size_t>(pTid.extractedValue) - kTimerIfaceOffset, std::memory_order_release);
                 g_cclTimerProcFn = resolvedProc;
-                g_timerPatchReady.store(true, std::memory_order_release);
-                timerBoostReady = true;
-                if (HookRegistry::RegisterHook(
-                        Id(), "cclgui.guiCreateTimer", createTimerAddr,
-                        reinterpret_cast<void*>(&DetourGuiCreateTimer),
-                        g_guiCreateTimerHook, HookPolicy::Exclusive, false)) {
-                    ++res.installedHooks;
-                }
+                g_timerDispatchReady.store(true, std::memory_order_release);
+                timerProbeReady = true;
             }
         }
 
-        // 3. Direct2D Flip Model 修复与热切换（首帧全量呈现 + ResizeBuffers 复位 + 边界守卫，消除 0x887A0001）
-        bool flipReady = false;
-        uint8_t* onPaintAddr = SignatureResolver::ResolvePattern(guiPe, kPatD2DOnPaint);
-        uint8_t* presentAddr = SignatureResolver::ResolvePattern(guiPe, kPatD2DPresent);
-        uint8_t* resizeAddr = SignatureResolver::ResolvePattern(guiPe, kPatD2DResizeSwapChain);
-        uint8_t* releaseDevResAddr = SignatureResolver::ResolvePattern(guiPe, kPatD2DReleaseDevRes);
-        if (onPaintAddr && presentAddr && resizeAddr) {
-            const auto pSc = SignatureResolver::VerifyAbiProbe(guiPe, onPaintAddr, kProbeOnPaintSwapChain);
-            const auto pEng = SignatureResolver::VerifyAbiProbe(guiPe, onPaintAddr, kProbeOnPaintEngine);
-            const auto pPend = SignatureResolver::VerifyAbiProbe(guiPe, presentAddr, kProbePresentPending);
-            const auto pWin = SignatureResolver::VerifyAbiProbe(guiPe, presentAddr, kProbePresentWindowSize);
-            const auto pDirty = SignatureResolver::VerifyAbiProbe(guiPe, presentAddr, kProbePresentDirtyRgn);
-            const auto pScroll = SignatureResolver::VerifyAbiProbe(guiPe, presentAddr, kProbePresentScrollRect);
-            const auto pResize = SignatureResolver::VerifyAbiProbe(guiPe, resizeAddr, kProbeResizeSwapChainCall);
-            if (pSc.ok) ++res.abiChecksPassed;
-            if (pEng.ok) ++res.abiChecksPassed;
-            if (pPend.ok) ++res.abiChecksPassed;
-            if (pWin.ok) ++res.abiChecksPassed;
-            if (pDirty.ok) ++res.abiChecksPassed;
-            if (pScroll.ok) ++res.abiChecksPassed;
-            if (pResize.ok) ++res.abiChecksPassed;
-
-            if (releaseDevResAddr) {
-                const auto pRel = SignatureResolver::VerifyAbiProbe(guiPe, releaseDevResAddr, kProbeReleaseSwapChain);
-                if (pRel.ok) {
-                    ++res.abiChecksPassed;
-                    g_d2dReleaseDevResFn = reinterpret_cast<D2DReleaseDevResFn>(releaseDevResAddr);
-                }
-            }
-
-            if (pSc.ok && pEng.ok && pPend.ok && pWin.ok && pDirty.ok && pScroll.ok && pResize.ok) {
-                const bool ok1 = HookRegistry::RegisterHook(
-                    Id(), "cclgui.d2dOnPaint", onPaintAddr,
-                    reinterpret_cast<void*>(&DetourD2DOnPaint),
-                    g_d2dOnPaintHook, HookPolicy::Exclusive, false);
-                const bool ok2 = ok1 && HookRegistry::RegisterHook(
-                    Id(), "cclgui.d2dPresent", presentAddr,
-                    reinterpret_cast<void*>(&DetourD2DPresent),
-                    g_d2dPresentHook, HookPolicy::Exclusive, false);
-                const bool ok3 = ok2 && HookRegistry::RegisterHook(
-                    Id(), "cclgui.d2dResizeSwapChain", resizeAddr,
-                    reinterpret_cast<void*>(&DetourD2DResizeSwapChain),
-                    g_d2dResizeHook, HookPolicy::Exclusive, false);
-                if (ok3) {
-                    flipReady = true;
-                    res.installedHooks += 3;
-                }
-            }
-        }
-
-        // 4. 拖拽/模态消息泵去 Sleep(10ms) 阻塞
+        // 3. 拖拽/模态消息泵去 Sleep(10ms) 阻塞
         bool pumpReady = false;
         uint8_t* pumpAddr = SignatureResolver::ResolvePattern(guiPe, kPatPumpAndSleep10ms);
         if (pumpAddr) {
@@ -925,113 +536,75 @@ public:
             }
         }
 
+        const bool dwmReady = ResolveDwmFunctions();
         if (res.installedHooks == 0) {
             res.status = ModHealthStatus::Skipped;
             res.detail = "no cclgui smooth-render signatures matched";
             return res;
         }
 
-        res.status = (onTimerReady && timerBoostReady && flipReady && pumpReady)
+        res.status = (onTimerReady && timerProbeReady && pumpReady && dwmReady)
             ? ModHealthStatus::Active
             : ModHealthStatus::Degraded;
         std::ostringstream oss;
         oss << "onTimer=" << (onTimerReady ? 1 : 0)
-            << ", timerBoost=" << (timerBoostReady ? 1 : 0)
-            << ", flipModel=" << (flipReady ? 1 : 0)
-            << ", dragPump=" << (pumpReady ? 1 : 0);
+            << ", timerProbe=" << (timerProbeReady ? 1 : 0)
+            << ", dwmVBlank=" << (dwmReady ? 1 : 0)
+            << ", dragPump=" << (pumpReady ? 1 : 0)
+            << ", hz=" << static_cast<int>(std::lround(QueryDwmRefreshHz()));
         res.detail = oss.str();
         return res;
     }
 
-    bool DeferHookDisableOnUnload() const noexcept override {
-        return g_appliedTimerMs.load(std::memory_order_acquire) != kNativeTimerIntervalMs;
-    }
-
     void OnStateChanged(const StateSnapshot& state) override {
         const bool modOn = IsEnabledInState(state);
-        const int mode = modOn ? state.GetInt("smooth_render_fps_mode", 0, 4, 2) : 0;
+        // 兼容旧档位 4（无上限）自动映射为 2（显示器原生 1:1 满刷同步）
+        int rawMode = modOn ? state.GetInt("smooth_render_fps_mode", 0, 4, 2) : 0;
+        if (rawMode == 4) rawMode = 2;
         const bool dragBoost = modOn && state.GetBool("smooth_drag_boost", true);
-        const bool flipReq = modOn && state.GetBool("smooth_flip_model", false);
 
         g_modEnabled.store(modOn, std::memory_order_release);
-        g_fpsMode.store(mode, std::memory_order_release);
+        g_fpsMode.store(rawMode, std::memory_order_release);
         g_dragBoost.store(dragBoost, std::memory_order_release);
-        g_flipModelRequested.store(flipReq, std::memory_order_release);
-        g_desiredTimerMs.store(TargetTimerIntervalMsForMode(mode), std::memory_order_release);
-
-        // 若关闭 Flip Model 且宿主原生配置为关闭，则立即将全局 engine 标志复原，待下次绘制自动退回 DISCARD
-        if (!flipReq && g_nativeFlipFlag.load(std::memory_order_acquire) == 0) {
-            if (auto* eng = g_d2dEnginePtr.load(std::memory_order_acquire)) {
-                eng[kEngineFlipModelOffset] = 0;
-            }
-        }
-
-        // 仅在启用平滑帧步调时申请 1ms 系统时钟精度，关闭时立即归还
-        SetHighResClock(mode > 0);
-
-        if (g_guiCreateTimerHook.IsRegistered()) {
-            HookRegistry::SetHookEnabled(g_guiCreateTimerHook, mode > 0);
-        }
-        if (g_pumpSleepHook.IsRegistered()) {
-            HookRegistry::SetHookEnabled(g_pumpSleepHook, mode > 0 && dragBoost);
-        }
-        // Mod 启用时保持 Flip 守卫激活：不仅支持 Mod 开关热切换，也能自动修补 Studio Pro.settings 手动开启 FlipModelEnabled 的 0x887A0001
-        const bool enableFlipGuards = modOn;
-        if (g_d2dOnPaintHook.IsRegistered()) {
-            HookRegistry::SetHookEnabled(g_d2dOnPaintHook, enableFlipGuards);
-        }
-        if (g_d2dPresentHook.IsRegistered()) {
-            HookRegistry::SetHookEnabled(g_d2dPresentHook, enableFlipGuards);
-        }
-        if (g_d2dResizeHook.IsRegistered()) {
-            HookRegistry::SetHookEnabled(g_d2dResizeHook, enableFlipGuards);
-        }
 
         if (g_d2dOnTimerHook.IsRegistered()) {
-            if (mode > 0) {
-                g_restoreGen.fetch_add(1, std::memory_order_acq_rel);
-                g_restoreDetachScheduled.store(false, std::memory_order_release);
-                HookRegistry::SetHookEnabled(g_d2dOnTimerHook, true);
-            } else if (g_appliedTimerMs.load(std::memory_order_acquire) == kNativeTimerIntervalMs) {
-                HookRegistry::SetHookEnabled(g_d2dOnTimerHook, false);
-            } else {
-                // 短暂保留 onTimer Hook 让 UI 线程在下一次 tick 还原 Win32 SetTimer 为 10ms 后自动脱钩
-                g_restoreGen.fetch_add(1, std::memory_order_acq_rel);
-                g_restoreDetachScheduled.store(false, std::memory_order_release);
-                HookRegistry::SetHookEnabled(g_d2dOnTimerHook, true);
+            HookRegistry::SetHookEnabled(g_d2dOnTimerHook, rawMode > 0);
+        }
+        if (g_pumpSleepHook.IsRegistered()) {
+            HookRegistry::SetHookEnabled(g_pumpSleepHook, rawMode > 0 && dragBoost);
+        }
+
+        if (rawMode > 0) {
+            if (g_pacerHwnd.load(std::memory_order_acquire) != nullptr) {
+                StartPacerThreadIfNeeded();
             }
+        } else {
+            StopPacerThread(false);
         }
     }
 
     void OnPostDisable(bool isProcessTerminating) override {
-        if (!isProcessTerminating) {
-            SetHighResClock(false);
-            const int nativeFlag = g_nativeFlipFlag.load(std::memory_order_acquire);
-            if (nativeFlag >= 0) {
-                if (auto* eng = g_d2dEnginePtr.load(std::memory_order_acquire)) {
-                    eng[kEngineFlipModelOffset] = static_cast<uint8_t>(nativeFlag != 0 ? 1 : 0);
-                }
-            }
-        }
         g_modEnabled.store(false, std::memory_order_release);
         g_fpsMode.store(0, std::memory_order_release);
         g_dragBoost.store(false, std::memory_order_release);
-        g_flipModelRequested.store(false, std::memory_order_release);
-        g_desiredTimerMs.store(kNativeTimerIntervalMs, std::memory_order_release);
-        g_appliedTimerMs.store(kNativeTimerIntervalMs, std::memory_order_release);
-        g_timerPatchReady.store(false, std::memory_order_release);
-        g_restoreDetachScheduled.store(false, std::memory_order_release);
+
+        if (!isProcessTerminating) {
+            StopPacerThread(true);
+            HWND hwnd = g_pacerHwnd.exchange(nullptr, std::memory_order_acq_rel);
+            if (hwnd && IsWindow(hwnd)) {
+                if (GetCurrentThreadId() == g_uiThreadId.load(std::memory_order_acquire)) {
+                    DestroyWindow(hwnd);
+                } else {
+                    PostMessageW(hwnd, kWmDestroyPacer, 0, 0);
+                }
+            }
+        }
+
+        g_timerDispatchReady.store(false, std::memory_order_release);
         g_profileTimeIatSlot = nullptr;
         g_rawD2DPresentFn = nullptr;
-        g_d2dReleaseDevResFn = nullptr;
         g_getGuiFn = nullptr;
         g_cclTimerProcFn = nullptr;
-        g_d2dEnginePtr.store(nullptr, std::memory_order_release);
-        AcquireSRWLockExclusive(&g_flipTableLock);
-        for (auto& e : g_flipTable) {
-            e = FlipRtEntry{};
-        }
-        ReleaseSRWLockExclusive(&g_flipTableLock);
     }
 };
 

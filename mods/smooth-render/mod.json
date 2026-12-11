@@ -1,11 +1,11 @@
 {
   "id": "smooth-render",
-  "name": "Smooth Render (Experimental)",
-  "localizedNameZh": "平滑渲染优化（实验）",
-  "version": "1.0.0",
+  "name": "Smooth Render (VBlank Paced)",
+  "localizedNameZh": "平滑渲染优化（VBlank 同步）",
+  "version": "1.1.0",
   "priority": 70,
   "enabled": true,
-  "description": "Experimental Direct2D frame-pacing fix: removes 10ms/16.67ms timer aliasing, boosts drag/resize smoothness, and optionally enables Direct2D Flip Model.",
+  "description": "Hardware DWM VBlank frame pacing for Direct2D: replaces jittery Win32 SetTimer cadence with display-synced VBlank ticks and removes modal drag 10ms sleep.",
   "native": {
     "sources": ["native/smooth_render_mod.cpp"]
   },

@@ -1,7 +1,0 @@
-<Variant name="object://StudioOneModFramework/modEnabled_multitrack_editor_plus" size="64,0,64,30">
-  <Null/>
-  <View size="0,0,64,30">
-    <Button size="0,0,32,30" command.category="Musical Functions" command.name="Multi-track Plus: Toggle Edit Active Track Only" style="skin://hostapp/Shared/TopButtonSingle" icon="SomfTlEditModeIcon" tooltip="切换：仅编辑当前轨 / 允许编辑多轨（可绑定快捷键）"/>
-    <Button size="32,0,32,30" command.category="Musical Functions" command.name="Multi-track Plus: Isolate Selected Note Track" style="skin://hostapp/Shared/TopButtonSingle" icon="SomfTlIsolateIcon" tooltip="独编选中音符所在轨道（其余保持背景参考）"/>
-  </View>
-</Variant>

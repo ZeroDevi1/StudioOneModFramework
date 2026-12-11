@@ -23,7 +23,6 @@ SLOT_TO_SHELL = {
     "music_scale_panel": "music_scale_panel",
     "music_editor_inspector.scale": "music_editor_inspector",
     "music_editor_inspector.bottom": "music_editor_inspector",
-    "music_tracklist_header": "music_tracklist_header",
     "color_scheme_score": "color_scheme_score",
     "editing_options": "editing_options",
 }
