@@ -39,6 +39,22 @@ constexpr BytePattern kPatPumpAndSleep10ms = {
     "FF 15 ?? ?? ?? ?? FF 15 ?? ?? ?? ?? 41 B9 0F 00 00 00"
 };
 
+// cclgui.dll::D2DWindowRenderTarget::scroll（修复 125%/150%/175% 小数 DPI 放弃 GPU 位图滚动导致整屏重绘）
+constexpr BytePattern kPatD2DScroll = {
+    "smoothRender.d2dScroll", 0x87020,
+    "48 8B C4 55 57 41 54 41 55 48 8D 68 A1 48 81 EC F8 00 00 00 "
+    "48 83 B9 90 00 00 00 00 4D 8B E0 4C 8B EA 48 8B F9 0F 84 ?? ?? ?? ?? "
+    "48 89 58 10 48 83 C1 38"
+};
+
+// Studio Pro.exe::TimeLineContext::setTimeOffset（小数 DPI 平滑自动滚动步长对齐物理像素整数量子）
+constexpr BytePattern kPatTimeLineSetTimeOffset = {
+    "smoothRender.timeLineSetTimeOffset", 0x1051BD0,
+    "48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 48 89 78 20 41 56 "
+    "48 81 EC 50 01 00 00 0F 29 70 E8 0F 29 78 D8 41 0F B6 E8 48 8B F2 "
+    "48 8B D9 45 33 F6 4C 89 74 24 20 48 8B 3A 48 85 FF 74 09"
+};
+
 // ABI 偏移契约探针（失配时安全降级）
 constexpr AbiOffsetProbe kProbeProfileTimeIat = {
     "d2dOnTimer.profileTimeIat+lastPresent(+0x28)",
@@ -76,11 +92,78 @@ constexpr AbiOffsetProbe kProbePumpSleepCmp10 = {
     0x40, 0, 0, false, 0, true, 0, 0
 };
 
+constexpr AbiOffsetProbe kProbeD2DScrollDpiIface = {
+    "d2dScroll.dpiIface(+0x38)",
+    "48 83 C1 ?? 49 8B 18",
+    0x50, 3, 1, false, 0x38, false, 0x10, 0x80
+};
+
+constexpr AbiOffsetProbe kProbeD2DScrollWinPtr = {
+    "d2dScroll.window(+0x30)",
+    "48 8B 4F ?? 03 C3 44 03 C3",
+    0x420, 3, 1, false, 0x30, false, 0x10, 0x80
+};
+
+constexpr AbiOffsetProbe kProbeD2DScrollInvalidate = {
+    "d2dScroll.winInvalidate(+0x40,+0xB8)",
+    "48 83 C1 ?? 89 45 ?? 48 8B 01 FF 90 B8 00 00 00",
+    0x460, 3, 1, false, 0x40, true, 0, 0
+};
+
+constexpr AbiOffsetProbe kProbeTimeOffsetFormat = {
+    "timeLineCtx.offsetFormat(+0xF0)",
+    "48 8D 93 ?? ?? ?? ?? 44 8B 83 ?? ?? ?? ??",
+    0x90, 10, 4, false, 0xF0, false, 0x40, 0x400
+};
+
+constexpr AbiOffsetProbe kProbeTimeOffsetMin = {
+    "timeLineCtx.minOffset(+0xC8)",
+    "F2 0F 10 BB ?? ?? ?? ?? F2 0F 5F F8",
+    0x100, 4, 4, false, 0xC8, false, 0x40, 0x400
+};
+
+constexpr AbiOffsetProbe kProbeTimeOffsetPerPx = {
+    "timeLineCtx.timePerPx(+0xA0)",
+    "F2 0F 59 83 ?? ?? ?? ?? F2 0F 10 8B ?? ?? ?? ??",
+    0x120, 4, 4, false, 0xA0, false, 0x40, 0x400
+};
+
+constexpr AbiOffsetProbe kProbeTimeOffsetCur = {
+    "timeLineCtx.timeOffset(+0xF8)",
+    "F2 0F 10 B3 ?? ?? ?? ?? 66 0F 2E F7 0F 84",
+    0x140, 4, 4, false, 0xF8, false, 0x40, 0x400
+};
+
 constexpr size_t kSchedulerRtArrayOffset = 0x10;
 constexpr size_t kSchedulerRtCountOffset = 0x18;
 constexpr size_t kSchedulerLastPresentOffset = 0x28;
 constexpr size_t kTimerIfaceOffset = 0x30;
 constexpr size_t kRtPendingPresentOffset = 0x88;
+constexpr size_t kRtRenderTargetHandleOffset = 0x90;
+constexpr size_t kDpiIfaceGetScaleVtableOffset = 0x10;
+constexpr size_t kWinIfaceInvalidateVtableOffset = 0xB8;
+
+struct RectI32 {
+    int32_t left = 0;
+    int32_t top = 0;
+    int32_t right = 0;
+    int32_t bottom = 0;
+};
+static_assert(sizeof(RectI32) == 16, "RectI32 must be 16 bytes");
+
+struct PointI32 {
+    int32_t x = 0;
+    int32_t y = 0;
+};
+static_assert(sizeof(PointI32) == 8, "PointI32 must be 8 bytes");
+
+struct TimePosition {
+    void* timeScale = nullptr;
+    int32_t format = 0;
+    int32_t padding = 0;
+    double value = 0.0;
+};
+static_assert(sizeof(TimePosition) == 24, "TimePosition must be 24 bytes");
 
 constexpr UINT kWmVBlankTick = WM_APP + 0x41;
 constexpr UINT kWmDestroyPacer = WM_APP + 0x42;
@@ -88,6 +171,8 @@ constexpr wchar_t kPacerWndClass[] = L"SomfSmoothVBlankPacerWnd";
 
 using D2DOnTimerFn = void (*)(void*);
 using D2DPresentFn = void (*)(void*);
+using D2DScrollFn = void* (*)(void*, const RectI32*, const PointI32*);
+using SetTimeOffsetFn = void* (*)(void*, TimePosition*, char);
 using PumpAndSleepFn = bool (*)(void*, bool);
 using ProfileTimeFn = double (*)();
 using GetGuiFn = void* (*)();
@@ -96,6 +181,8 @@ using DwmGetTimingFn = HRESULT (WINAPI*)(HWND, DWM_TIMING_INFO*);
 
 HookHandle g_d2dOnTimerHook;
 HookHandle g_pumpSleepHook;
+HookHandle g_d2dScrollHook;
+HookHandle g_setTimeOffsetHook;
 
 ProfileTimeFn* g_profileTimeIatSlot = nullptr;
 D2DPresentFn g_rawD2DPresentFn = nullptr;
@@ -110,6 +197,16 @@ std::atomic<bool> g_dragBoost{false};
 std::atomic<bool> g_timerDispatchReady{false};
 std::atomic<size_t> g_iguiSharedTimerOff{0x20};
 std::atomic<size_t> g_timerIdFromIfaceOff{0x40};
+
+// 小数 DPI（125%/150%/175%）硬件滚屏对齐契约与动态偏移
+std::atomic<uint32_t> g_scrollDpiQuantum{1};
+std::atomic<size_t> g_scrollDpiIfaceOff{0x38};
+std::atomic<size_t> g_scrollWinPtrOff{0x30};
+std::atomic<size_t> g_scrollWinIfaceOff{0x40};
+std::atomic<size_t> g_ctxFormatOff{0xF0};
+std::atomic<size_t> g_ctxMinOffsetOff{0xC8};
+std::atomic<size_t> g_ctxTimePerPxOff{0xA0};
+std::atomic<size_t> g_ctxTimeOffsetOff{0xF8};
 
 // DWM 硬件 VBlank 节拍器状态（解决 Windows 11 SetTimer 10ms 截断与 7~22ms 抖动）
 SRWLOCK g_pacerLock = SRWLOCK_INIT;
@@ -662,6 +759,190 @@ bool DetourPumpAndSleep10ms(void* app, bool throttleSleep) {
     return origFn(app, throttleSleep);
 }
 
+// 计算给定 DPI 缩放因子下的最小逻辑像素整数量子 Q，使 Q * dpiScale 为精确物理像素整数：
+// 100%/200%->1, 150%/250%->2 (2*1.5=3px), 125%/175%/225%->4 (4*1.25=5px, 4*1.75=7px)
+uint32_t ComputeDpiScrollQuantum(float dpiScale) noexcept {
+    if (!(dpiScale > 0.5f && dpiScale < 8.0f)) return 1u;
+    for (uint32_t q = 1u; q <= 8u; ++q) {
+        const double prod = static_cast<double>(q) * static_cast<double>(dpiScale);
+        if (std::fabs(prod - std::round(prod)) < 1e-4) {
+            return q;
+        }
+    }
+    return 1u;
+}
+
+int32_t FloorToMultiple(int32_t v, int32_t q) noexcept {
+    int32_t r = v % q;
+    if (r < 0) r += q;
+    return v - r;
+}
+
+int32_t CeilToMultiple(int32_t v, int32_t q) noexcept {
+    int32_t r = v % q;
+    if (r < 0) r += q;
+    return (r == 0) ? v : (v + (q - r));
+}
+
+void InvalidateWindowRect(void* rt, const RectI32& r) noexcept {
+    if (!rt || r.right <= r.left || r.bottom <= r.top) return;
+    auto* rtBase = static_cast<uint8_t*>(rt);
+    void* win = *reinterpret_cast<void**>(rtBase + g_scrollWinPtrOff.load(std::memory_order_acquire));
+    if (!win) return;
+    void* winIface = static_cast<uint8_t*>(win) + g_scrollWinIfaceOff.load(std::memory_order_acquire);
+    auto* vt = *reinterpret_cast<uint8_t* const*>(winIface);
+    if (!vt) return;
+    using InvalidateFn = void (*)(void*, const RectI32*);
+    auto fn = *reinterpret_cast<InvalidateFn const*>(vt + kWinIfaceInvalidateVtableOffset);
+    if (fn) {
+        fn(winIface, &r);
+    }
+}
+
+// 根治 cclgui.dll::D2DWindowRenderTarget::scroll 在 125%/150%/175% 小数 DPI 下的全屏失效退化：
+// 将滚动矩形向内收缩 1~3px 对齐到物理像素整格走 0.05ms GPU CopyFromRenderTarget 快路径，
+// 并精确补发外沿 U \ C 的至多 4 条 1~3px 窄边失效，零伪影零残影
+void* DetourD2DScroll(void* rt, const RectI32* rect, const PointI32* delta) {
+    ScopedHookCall guard(g_d2dScrollHook);
+    auto origFn = g_d2dScrollHook.Next<D2DScrollFn>();
+    if (!origFn) return nullptr;
+
+    if (!guard.ShouldRun() || !rt || !rect || !delta) {
+        return origFn(rt, rect, delta);
+    }
+
+    auto* rtBase = static_cast<uint8_t*>(rt);
+    if (*reinterpret_cast<void* const*>(rtBase + kRtRenderTargetHandleOffset) == nullptr) {
+        return origFn(rt, rect, delta);
+    }
+
+    void* dpiIface = rtBase + g_scrollDpiIfaceOff.load(std::memory_order_acquire);
+    auto* dpiVt = *reinterpret_cast<uint8_t* const*>(dpiIface);
+    if (!dpiVt) {
+        return origFn(rt, rect, delta);
+    }
+    using GetDpiScaleFn = float (*)(void*);
+    auto getDpiFn = *reinterpret_cast<GetDpiScaleFn const*>(dpiVt + kDpiIfaceGetScaleVtableOffset);
+    if (!getDpiFn) {
+        return origFn(rt, rect, delta);
+    }
+
+    const float dpiScale = getDpiFn(dpiIface);
+    const uint32_t qU32 = ComputeDpiScrollQuantum(dpiScale);
+    g_scrollDpiQuantum.store(qU32, std::memory_order_release);
+
+    if (qU32 <= 1u) {
+        return origFn(rt, rect, delta);
+    }
+
+    const int32_t q = static_cast<int32_t>(qU32);
+    const int32_t dx = delta->x;
+    const int32_t dy = delta->y;
+    if ((dx == 0 && dy == 0) || (dx % q) != 0 || (dy % q) != 0) {
+        return origFn(rt, rect, delta);
+    }
+
+    const RectI32 orig = *rect;
+    const RectI32 inner = {
+        CeilToMultiple(orig.left, q),
+        CeilToMultiple(orig.top, q),
+        FloorToMultiple(orig.right, q),
+        FloorToMultiple(orig.bottom, q),
+    };
+
+    const bool trimmed =
+        (inner.left != orig.left) || (inner.top != orig.top) ||
+        (inner.right != orig.right) || (inner.bottom != orig.bottom);
+    if (!trimmed) {
+        return origFn(rt, rect, delta);
+    }
+
+    const int32_t absDx = dx < 0 ? -dx : dx;
+    const int32_t absDy = dy < 0 ? -dy : dy;
+    if (inner.right - inner.left <= absDx || inner.bottom - inner.top <= absDy) {
+        return origFn(rt, rect, delta);
+    }
+
+    void* ret = origFn(rt, &inner, delta);
+
+    // 精确补失效 U \ C（最多 4 条互不重叠的 1~3px 边缘窄条）
+    const int32_t uL = (orig.left < orig.left + dx) ? orig.left : (orig.left + dx);
+    const int32_t uR = (orig.right > orig.right + dx) ? orig.right : (orig.right + dx);
+    const int32_t uT = (orig.top < orig.top + dy) ? orig.top : (orig.top + dy);
+    const int32_t uB = (orig.bottom > orig.bottom + dy) ? orig.bottom : (orig.bottom + dy);
+
+    const int32_t cL = (inner.left < inner.left + dx) ? inner.left : (inner.left + dx);
+    const int32_t cR = (inner.right > inner.right + dx) ? inner.right : (inner.right + dx);
+    const int32_t cT = (inner.top < inner.top + dy) ? inner.top : (inner.top + dy);
+    const int32_t cB = (inner.bottom > inner.bottom + dy) ? inner.bottom : (inner.bottom + dy);
+
+    if (cT > uT) InvalidateWindowRect(rt, {uL, uT, uR, cT});
+    if (cB < uB) InvalidateWindowRect(rt, {uL, cB, uR, uB});
+    if (cL > uL) InvalidateWindowRect(rt, {uL, cT, cL, cB});
+    if (cR < uR) InvalidateWindowRect(rt, {cR, cT, uR, cB});
+    return ret;
+}
+
+// 配合小数 DPI 硬件滚屏：仅在平滑滚动（smoothScroll != 0，如自动滚动与水平滚轮）且 DPI 量子 Q > 1 时，
+// 将水平时间偏移步长向零对齐到 Q 逻辑像素整数倍（150% DPI 为 2px = 3 物理像素），
+// 消除 1px 奇数步长触发的全屏失效重绘；页翻、回到开头、缩放与定位全部原样直通
+void* DetourSetTimeOffset(void* ctx, TimePosition* newPos, char smoothScroll) {
+    ScopedHookCall guard(g_setTimeOffsetHook);
+    auto origFn = g_setTimeOffsetHook.Next<SetTimeOffsetFn>();
+    if (!origFn) return nullptr;
+
+    if (!guard.ShouldRun() || smoothScroll == 0 || !ctx || !newPos) {
+        return origFn(ctx, newPos, smoothScroll);
+    }
+
+    const int32_t q = static_cast<int32_t>(g_scrollDpiQuantum.load(std::memory_order_acquire));
+    if (q <= 1) {
+        return origFn(ctx, newPos, smoothScroll);
+    }
+
+    const auto* ctxBase = static_cast<const uint8_t*>(ctx);
+    const int32_t ctxFmt = *reinterpret_cast<const int32_t*>(ctxBase + g_ctxFormatOff.load(std::memory_order_acquire));
+    if (newPos->format != ctxFmt) {
+        return origFn(ctx, newPos, smoothScroll);
+    }
+
+    double timePerPx = 0.0;
+    double oldOffset = 0.0;
+    double minOffset = 0.0;
+    std::memcpy(&timePerPx, ctxBase + g_ctxTimePerPxOff.load(std::memory_order_acquire), sizeof(timePerPx));
+    std::memcpy(&oldOffset, ctxBase + g_ctxTimeOffsetOff.load(std::memory_order_acquire), sizeof(oldOffset));
+    std::memcpy(&minOffset, ctxBase + g_ctxMinOffsetOff.load(std::memory_order_acquire), sizeof(minOffset));
+
+    if (!(timePerPx > 0.0)) {
+        return origFn(ctx, newPos, smoothScroll);
+    }
+
+    // 滚动到起点边界时始终直通，保证精确归零
+    if (newPos->value <= minOffset + timePerPx * 0.5) {
+        return origFn(ctx, newPos, smoothScroll);
+    }
+
+    const double deltaPx = (newPos->value - oldOffset) / timePerPx;
+    if (std::fabs(deltaPx) > 2000.0) {
+        return origFn(ctx, newPos, smoothScroll);
+    }
+
+    const int32_t rawStep = static_cast<int32_t>(std::llround(deltaPx));
+    const int32_t absStep = rawStep < 0 ? -rawStep : rawStep;
+    if (absStep < q) {
+        return nullptr; // 累积到 Q 逻辑像素（精确物理像素整数）再一次性 GPU 滚屏
+    }
+
+    if ((rawStep % q) != 0) {
+        const int32_t alignedStep = (rawStep / q) * q;
+        TimePosition aligned = *newPos;
+        aligned.value = oldOffset + static_cast<double>(alignedStep) * timePerPx;
+        return origFn(ctx, &aligned, smoothScroll);
+    }
+
+    return origFn(ctx, newPos, smoothScroll);
+}
+
 class SmoothRenderMod final : public IMod {
 public:
     const char* Id() const noexcept override { return "smooth-render"; }
@@ -670,7 +951,7 @@ public:
 
     ModActivationResult Activate(const ModContext& ctx) override {
         ModActivationResult res{};
-        res.abiChecksTotal = 6;
+        res.abiChecksTotal = 13;
         if (!ctx.cclGuiPe || !ctx.cclGuiPe->base) {
             res.status = ModHealthStatus::Skipped;
             res.detail = "cclgui.dll unavailable";
@@ -757,6 +1038,60 @@ public:
             }
         }
 
+        // 4. 小数 DPI（125%/150%/175%）硬件滚屏矩形对齐修复（cclgui.dll::D2DWindowRenderTarget::scroll）
+        bool d2dScrollReady = false;
+        uint8_t* scrollAddr = SignatureResolver::ResolvePattern(guiPe, kPatD2DScroll);
+        if (scrollAddr) {
+            const auto pDpi = SignatureResolver::VerifyAbiProbe(guiPe, scrollAddr, kProbeD2DScrollDpiIface);
+            const auto pWin = SignatureResolver::VerifyAbiProbe(guiPe, scrollAddr, kProbeD2DScrollWinPtr);
+            const auto pInv = SignatureResolver::VerifyAbiProbe(guiPe, scrollAddr, kProbeD2DScrollInvalidate);
+            if (pDpi.ok) ++res.abiChecksPassed;
+            if (pWin.ok) ++res.abiChecksPassed;
+            if (pInv.ok) ++res.abiChecksPassed;
+            if (pDpi.ok && pWin.ok && pInv.ok) {
+                g_scrollDpiIfaceOff.store(static_cast<size_t>(pDpi.extractedValue), std::memory_order_release);
+                g_scrollWinPtrOff.store(static_cast<size_t>(pWin.extractedValue), std::memory_order_release);
+                g_scrollWinIfaceOff.store(static_cast<size_t>(pInv.extractedValue), std::memory_order_release);
+                if (HookRegistry::RegisterHook(
+                        Id(), "cclgui.d2dScroll", scrollAddr,
+                        reinterpret_cast<void*>(&DetourD2DScroll),
+                        g_d2dScrollHook, HookPolicy::Exclusive, false)) {
+                    d2dScrollReady = true;
+                    ++res.installedHooks;
+                }
+            }
+        }
+
+        // 5. 自动滚动物理像素步长量化（Studio Pro.exe::TimeLineContext::setTimeOffset）
+        bool scrollStepReady = false;
+        if (ctx.hostPe && ctx.hostPe->base && d2dScrollReady) {
+            const auto& hostPe = *ctx.hostPe;
+            uint8_t* setOffAddr = SignatureResolver::ResolvePattern(hostPe, kPatTimeLineSetTimeOffset);
+            if (setOffAddr) {
+                const auto pFmt = SignatureResolver::VerifyAbiProbe(hostPe, setOffAddr, kProbeTimeOffsetFormat);
+                const auto pMin = SignatureResolver::VerifyAbiProbe(hostPe, setOffAddr, kProbeTimeOffsetMin);
+                const auto pPerPx = SignatureResolver::VerifyAbiProbe(hostPe, setOffAddr, kProbeTimeOffsetPerPx);
+                const auto pCur = SignatureResolver::VerifyAbiProbe(hostPe, setOffAddr, kProbeTimeOffsetCur);
+                if (pFmt.ok) ++res.abiChecksPassed;
+                if (pMin.ok) ++res.abiChecksPassed;
+                if (pPerPx.ok) ++res.abiChecksPassed;
+                if (pCur.ok) ++res.abiChecksPassed;
+                if (pFmt.ok && pMin.ok && pPerPx.ok && pCur.ok) {
+                    g_ctxFormatOff.store(static_cast<size_t>(pFmt.extractedValue), std::memory_order_release);
+                    g_ctxMinOffsetOff.store(static_cast<size_t>(pMin.extractedValue), std::memory_order_release);
+                    g_ctxTimePerPxOff.store(static_cast<size_t>(pPerPx.extractedValue), std::memory_order_release);
+                    g_ctxTimeOffsetOff.store(static_cast<size_t>(pCur.extractedValue), std::memory_order_release);
+                    if (HookRegistry::RegisterHook(
+                            Id(), "host.timeLineSetTimeOffset", setOffAddr,
+                            reinterpret_cast<void*>(&DetourSetTimeOffset),
+                            g_setTimeOffsetHook, HookPolicy::Exclusive, false)) {
+                        scrollStepReady = true;
+                        ++res.installedHooks;
+                    }
+                }
+            }
+        }
+
         const bool dwmReady = ResolveDwmFunctions();
         if (res.installedHooks == 0) {
             res.status = ModHealthStatus::Skipped;
@@ -764,7 +1099,7 @@ public:
             return res;
         }
 
-        res.status = (onTimerReady && timerProbeReady && pumpReady && dwmReady)
+        res.status = (onTimerReady && timerProbeReady && pumpReady && dwmReady && d2dScrollReady && scrollStepReady)
             ? ModHealthStatus::Active
             : ModHealthStatus::Degraded;
         std::ostringstream oss;
@@ -772,6 +1107,7 @@ public:
             << ", timerProbe=" << (timerProbeReady ? 1 : 0)
             << ", dwmVBlank=" << (dwmReady ? 1 : 0)
             << ", dragPump=" << (pumpReady ? 1 : 0)
+            << ", dpiGpuScroll=" << ((d2dScrollReady && scrollStepReady) ? 1 : 0)
             << ", hz=" << static_cast<int>(std::lround(QueryDwmRefreshHz()));
         res.detail = oss.str();
         return res;
@@ -783,6 +1119,7 @@ public:
         int rawMode = modOn ? state.GetInt("smooth_render_fps_mode", 0, 4, 3) : 0;
         if (rawMode == 4) rawMode = 2;
         const bool dragBoost = modOn && state.GetBool("smooth_drag_boost", true);
+        const bool dpiScrollFix = modOn && (rawMode > 0 || dragBoost);
 
         g_modEnabled.store(modOn, std::memory_order_release);
         g_fpsMode.store(rawMode, std::memory_order_release);
@@ -797,6 +1134,12 @@ public:
         }
         if (g_pumpSleepHook.IsRegistered()) {
             HookRegistry::SetHookEnabled(g_pumpSleepHook, rawMode > 0 && dragBoost);
+        }
+        if (g_d2dScrollHook.IsRegistered()) {
+            HookRegistry::SetHookEnabled(g_d2dScrollHook, dpiScrollFix);
+        }
+        if (g_setTimeOffsetHook.IsRegistered()) {
+            HookRegistry::SetHookEnabled(g_setTimeOffsetHook, dpiScrollFix);
         }
 
         if (rawMode > 0) {
