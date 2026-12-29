@@ -1,0 +1,121 @@
+{
+  "id": "midi-strum",
+  "name": "MIDI Strum",
+  "localizedNameZh": "MIDI 扫弦",
+  "version": "1.0.0",
+  "priority": 58,
+  "enabled": true,
+  "description": "Cubase 16-style MIDI Strum tool with Note Editor top panel, native settings dialog, non-destructive re-strum & Reset Strum, Note Starts/Ends Strength/Slope/Position, Fixed Note Ends, Max. Spread, Alternate Strum, Velocity Slope, and Micro-Humanize.",
+  "native": {
+    "sources": []
+  },
+  "js": {
+    "scripts": ["js/midi_strum_mod.js"]
+  },
+  "skin": {
+    "fragments": ["skin/strum_ui.xml"],
+    "slots": [
+      {
+        "slot": "editing_options",
+        "priority": 58,
+        "en": "skin/editing_options.en.xml",
+        "zh": "skin/editing_options.zh.xml"
+      }
+    ]
+  },
+  "addIns": [
+    {
+      "classID": "{E8A3D520-7C41-4B9E-A612-9F04B2C82001}",
+      "metaClassID": "{E8A3D520-7C41-4B9E-A612-9F04B2C82002}",
+      "subCategory": "Engine",
+      "name": "MIDI Strum (Note Editor)",
+      "localizedNameZh": "MIDI 扫弦面板",
+      "functionName": "createMidiStrumAddInPanel",
+      "addInKey": "midi-strum:note-editor-panel",
+      "formName": "SomfMidiStrumPanel",
+      "groupName": "MusicOnly.AddInPanel",
+      "toolbarIcon": "SomfStrumToolbarIcon"
+    }
+  ],
+  "commands": [
+    {
+      "classID": "{E8A3D520-7C41-4B9E-A612-9F04B2C81001}",
+      "name": "MIDI Strum: Strum Settings",
+      "localizedNameZh": "MIDI 扫弦：扫弦设置",
+      "functionName": "createMidiStrumDialogTask",
+      "commandKey": "midi-strum:dialog",
+      "menuGroup": "MusicTime",
+      "menuPriority": 10,
+      "menuFollow": true,
+      "arguments": "...",
+      "icon": "SomfIconStrumDialog",
+      "commandCategory": "Musical Functions"
+    },
+    {
+      "classID": "{E8A3D520-7C41-4B9E-A612-9F04B2C81002}",
+      "name": "MIDI Strum: Apply Current Settings",
+      "localizedNameZh": "MIDI 扫弦：应用当前扫弦设置",
+      "functionName": "createMidiStrumApplyTask",
+      "commandKey": "midi-strum:apply",
+      "menuGroup": "MusicTime",
+      "menuPriority": 11,
+      "icon": "SomfIconStrumApply",
+      "commandCategory": "Musical Functions"
+    },
+    {
+      "classID": "{E8A3D520-7C41-4B9E-A612-9F04B2C81003}",
+      "name": "MIDI Strum: Quick Downstroke",
+      "localizedNameZh": "MIDI 扫弦：快速下扫 (低→高)",
+      "functionName": "createMidiStrumDownTask",
+      "commandKey": "midi-strum:quick-down",
+      "menuGroup": "MusicTime",
+      "menuPriority": 12,
+      "icon": "SomfIconStrumDown",
+      "commandCategory": "Musical Functions"
+    },
+    {
+      "classID": "{E8A3D520-7C41-4B9E-A612-9F04B2C81004}",
+      "name": "MIDI Strum: Quick Upstroke",
+      "localizedNameZh": "MIDI 扫弦：快速上扫 (高→低)",
+      "functionName": "createMidiStrumUpTask",
+      "commandKey": "midi-strum:quick-up",
+      "menuGroup": "MusicTime",
+      "menuPriority": 13,
+      "icon": "SomfIconStrumUp",
+      "commandCategory": "Musical Functions"
+    },
+    {
+      "classID": "{E8A3D520-7C41-4B9E-A612-9F04B2C81005}",
+      "name": "MIDI Strum: Quick Alternate Strum",
+      "localizedNameZh": "MIDI 扫弦：快速交替扫弦 (下↔上)",
+      "functionName": "createMidiStrumAlternateTask",
+      "commandKey": "midi-strum:quick-alternate",
+      "menuGroup": "MusicTime",
+      "menuPriority": 14,
+      "icon": "SomfIconStrumAlt",
+      "commandCategory": "Musical Functions"
+    },
+    {
+      "classID": "{E8A3D520-7C41-4B9E-A612-9F04B2C81006}",
+      "name": "MIDI Strum: Reset Strum",
+      "localizedNameZh": "MIDI 扫弦：重置扫弦 (还原对齐)",
+      "functionName": "createMidiStrumResetTask",
+      "commandKey": "midi-strum:reset",
+      "menuGroup": "MusicTime",
+      "menuPriority": 15,
+      "icon": "SomfIconStrumReset",
+      "commandCategory": "Musical Functions"
+    },
+    {
+      "classID": "{E8A3D520-7C41-4B9E-A612-9F04B2C81007}",
+      "name": "MIDI Strum: Freeze Strum",
+      "localizedNameZh": "MIDI 扫弦：固化扫弦 (冻结偏移)",
+      "functionName": "createMidiStrumFreezeTask",
+      "commandKey": "midi-strum:freeze",
+      "menuGroup": "MusicTime",
+      "menuPriority": 16,
+      "icon": "SomfIconStrumFreeze",
+      "commandCategory": "Musical Functions"
+    }
+  ]
+}

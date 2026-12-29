@@ -18,6 +18,8 @@ var SomfRuntime = (function () {
     var modManifests = [];
     var eventBus = {};
     var commandRegistry = {};
+    var taskFactoryRegistry = {};
+    var addInRegistry = {};
     var serviceInstance = null;
     var isChineseUI = false;
 
@@ -106,6 +108,12 @@ var SomfRuntime = (function () {
         return n;
     }
 
+    function clampFloat(val, minVal, maxVal, fallback) {
+        var n = parseFloat(val);
+        if (isNaN(n) || n < minVal || n > maxVal) return fallback;
+        return n;
+    }
+
     function parseBool(v, fallback) {
         if (v === "1" || v === "true" || v === true || v === 1) return true;
         if (v === "0" || v === "false" || v === false || v === 0) return false;
@@ -172,6 +180,20 @@ var SomfRuntime = (function () {
                 }
             }
         }
+        if (modDef.taskFactories) {
+            for (var tKey in modDef.taskFactories) {
+                if (modDef.taskFactories.hasOwnProperty(tKey)) {
+                    taskFactoryRegistry[tKey] = modDef.taskFactories[tKey];
+                }
+            }
+        }
+        if (modDef.addIns) {
+            for (var aKey in modDef.addIns) {
+                if (modDef.addIns.hasOwnProperty(aKey)) {
+                    addInRegistry[aKey] = modDef.addIns[aKey];
+                }
+            }
+        }
     }
 
     commandRegistry["somf:toggle-master"] = function (svc) {
@@ -202,6 +224,16 @@ var SomfRuntime = (function () {
     }
 
     function createEditTask(commandKey) {
+        var customFactory = taskFactoryRegistry[commandKey];
+        if (typeof customFactory === "function") {
+            ensureOverlayThemeLoaded();
+            try {
+                var task = customFactory(getLiveService());
+                if (task) return task;
+            } catch (e) {
+                log("taskFactory '" + commandKey + "' failed: " + e);
+            }
+        }
         return {
             interfaces: [Host.Interfaces.IEditTask],
             prepareEdit: function () {
@@ -220,6 +252,20 @@ var SomfRuntime = (function () {
                 return Host.Results.kResultOk;
             }
         };
+    }
+
+    function createAddIn(addInKey, args) {
+        ensureOverlayThemeLoaded();
+        var factory = addInRegistry[addInKey];
+        if (typeof factory === "function") {
+            try {
+                var inst = factory(getLiveService(), args);
+                if (inst) return inst;
+            } catch (e) {
+                log("addIn '" + addInKey + "' failed: " + e);
+            }
+        }
+        return new CCL.JS.Component();
     }
 
     function SomfFrameworkService() {
@@ -591,9 +637,12 @@ var SomfRuntime = (function () {
     };
 
     return {
+        PACKAGE_ID: SOMF_PACKAGE_ID,
+        RETAINED_THEME_ID: SOMF_RETAINED_THEME_ID,
         log: log,
         isZh: isZh,
         clampInt: clampInt,
+        clampFloat: clampFloat,
         parseBool: parseBool,
         ensureOverlayThemeLoaded: ensureOverlayThemeLoaded,
         on: on,
@@ -603,7 +652,8 @@ var SomfRuntime = (function () {
         registerMod: registerMod,
         getLiveService: getLiveService,
         createService: createService,
-        createEditTask: createEditTask
+        createEditTask: createEditTask,
+        createAddIn: createAddIn
     };
 })();
 

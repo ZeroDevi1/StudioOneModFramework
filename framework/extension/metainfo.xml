@@ -2,12 +2,12 @@
 <MetaInformation>
   <Attribute id="Package:ID" value="studioonemodframework.core"/>
   <Attribute id="Package:Name" value="Studio One Mod Framework"/>
-  <Attribute id="Package:Description" value="Modular native &amp; UI mod framework for Studio One / Fender Studio Pro (Scale Assistant, Chord Assistant, Harmony Assistant Pro, Multi-track Editor Plus, Light Piano Roll, Plugin Auto-Pin, Transport Plus)"/>
+  <Attribute id="Package:Description" value="Modular native &amp; UI mod framework for Studio One / Fender Studio Pro (Scale Assistant, Chord Assistant, Harmony Assistant Pro, MIDI Strum, Multi-track Editor Plus, Light Piano Roll, Plugin Auto-Pin, Transport Plus)"/>
   <Attribute id="Package:Version" value="1.1.0.0"/>
   <Attribute id="Package:Vendor" value="StudioOneModFramework"/>
 
   <?language zh?>
     <Attribute id="Package:LocalizedName" value="Studio One Mod 框架"/>
-    <Attribute id="Package:LocalizedDescription" value="面向 Studio One / Fender Studio Pro 的模块化原生扩展框架（内置音阶助理、和弦助手、和声助手 Pro、多轨编辑增强、浅色钢琴卷帘、插件自动图钉与走带增强）"/>
+    <Attribute id="Package:LocalizedDescription" value="面向 Studio One / Fender Studio Pro 的模块化原生扩展框架（内置音阶助理、和弦助手、和声助手 Pro、MIDI 扫弦、多轨编辑增强、浅色钢琴卷帘、插件自动图钉与走带增强）"/>
   <?language?>
 </MetaInformation>

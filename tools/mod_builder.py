@@ -91,6 +91,7 @@ def build_combined_js(root: Path, mod_specs: list[dict]) -> str:
     ]
 
     command_exports: list[tuple[str, str]] = []
+    addin_exports: list[tuple[str, str]] = []
     seen_factories: set[str] = set()
 
     for spec in mod_specs:
@@ -112,12 +113,26 @@ def build_combined_js(root: Path, mod_specs: list[dict]) -> str:
             seen_factories.add(fn_name)
             command_exports.append((fn_name, cmd_key))
 
+        for addin in spec.get("addIns", []):
+            fn_name = addin["functionName"]
+            addin_key = addin["addInKey"]
+            if fn_name in seen_factories:
+                raise ValueError(f"AddIn 工厂函数名冲突: '{fn_name}' (Mod '{mod_id}')")
+            seen_factories.add(fn_name)
+            addin_exports.append((fn_name, addin_key))
+
     chunks.append("\n// ==================== Generated EditTask Factories ====================")
     chunks.append('function createSomfToggleMasterTask() { return SomfRuntime.createEditTask("somf:toggle-master"); }')
     for fn_name, cmd_key in command_exports:
         chunks.append(
             f'function {fn_name}() {{ return SomfRuntime.createEditTask("{cmd_key}"); }}'
         )
+    if addin_exports:
+        chunks.append("\n// ==================== Generated EditAddIn Factories ====================")
+        for fn_name, addin_key in addin_exports:
+            chunks.append(
+                f'function {fn_name}(args) {{ return SomfRuntime.createAddIn("{addin_key}", args); }}'
+            )
 
     return "\n".join(chunks) + "\n"
 
@@ -155,6 +170,7 @@ def build_classfactory_xml(mod_specs: list[dict]) -> str:
         "{9A4E7C10-5B8D-4F21-A319-6D82E4C1B001}",
         "{9A4E7C10-5B8D-4F21-A319-6D82E4C1B002}",
     }
+    seen_meta_ids: set[str] = set()
     for spec in mod_specs:
         mod_id = spec["id"]
         for cmd in spec.get("commands", []):
@@ -177,8 +193,14 @@ def build_classfactory_xml(mod_specs: list[dict]) -> str:
                 f'    name="{name_en}"',
                 '    sourceFile="StudioOneModFramework.js"',
                 f'    functionName="{fn_name}">',
-                f'    <Attribute id="menuGroup" value="{menu_group}"/>',
             ])
+            if cmd.get("menuFollow"):
+                lines.append('    <Attribute id="menuFollow" value="1"/>')
+            if cmd.get("musicEditorOnly"):
+                lines.append('    <Attribute id="musicEditorOnly" value="1"/>')
+            if cmd.get("arguments") is not None:
+                lines.append(f'    <Attribute id="arguments" value="{escape(str(cmd["arguments"]))}"/>')
+            lines.append(f'    <Attribute id="menuGroup" value="{menu_group}"/>')
             if menu_priority is not None:
                 lines.append(f'    <Attribute id="menuPriority" value="{int(menu_priority)}"/>')
             lines.extend([
@@ -188,6 +210,51 @@ def build_classfactory_xml(mod_specs: list[dict]) -> str:
                 '    <?language?>',
                 '  </ScriptClass>',
             ])
+
+        for addin in spec.get("addIns", []):
+            cid = addin["classID"]
+            if cid in seen_ids:
+                raise ValueError(f"AddIn classID 冲突: '{cid}' (Mod '{mod_id}')")
+            seen_ids.add(cid)
+            name_en = escape(addin["name"])
+            name_zh = escape(addin.get("localizedNameZh", addin["name"]))
+            fn_name = escape(addin["functionName"])
+            sub_cat = escape(addin.get("subCategory", "Engine"))
+            form_name = escape(addin["formName"])
+            group_name = escape(addin["groupName"])
+            meta_cid = addin.get("metaClassID")
+            toolbar_icon = addin.get("toolbarIcon")
+
+            header_lines = [
+                '',
+                f'  <ScriptClass classID="{cid}"',
+                '    category="EditAddIn"',
+                f'    subCategory="{sub_cat}"',
+                f'    name="{name_en}"',
+                '    sourceFile="StudioOneModFramework.js"',
+                f'    functionName="{fn_name}"',
+            ]
+            if meta_cid:
+                header_lines.append(f'    metaClassID="{escape(meta_cid)}">')
+            else:
+                header_lines[-1] += '>'
+            lines.extend(header_lines)
+            lines.extend([
+                f'    <Attribute id="formName" value="{form_name}"/>',
+                f'    <Attribute id="groupName" value="{group_name}"/>',
+                '    <?language zh?>',
+                f'      <Attribute id="Class:LocalizedName" value="{name_zh}"/>',
+                '    <?language?>',
+                '  </ScriptClass>',
+            ])
+            if meta_cid and toolbar_icon and meta_cid not in seen_meta_ids:
+                seen_meta_ids.add(meta_cid)
+                lines.extend([
+                    '',
+                    f'  <ScriptMetaClass classID="{escape(meta_cid)}">',
+                    f'    <ScriptClassResource id="Class:ImageResource" url="theme://$package/{escape(toolbar_icon)}"/>',
+                    '  </ScriptMetaClass>',
+                ])
 
     lines.append('</ClassFactory>\n')
     xml_text = "\n".join(lines)

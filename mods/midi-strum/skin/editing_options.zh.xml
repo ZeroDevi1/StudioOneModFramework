@@ -1,0 +1,8 @@
+<Vertical margin="0" spacing="4" attach="left right">
+  <Horizontal margin="0" spacing="10" attach="left right">
+    <Label title="MIDI 扫弦默认行为:" width="160"/>
+    <SelectBox name="strumClusterTol" width="185" tooltip="将相近起点音符归为同一和弦的时间容差（Cubase 16 默认 1/32 拍）"/>
+    <CheckBox name="strumNonDestructive" title="非破坏模式（支持反复重调不累加误差与一键重置扫弦）" tooltip="复用宿主量化偏移槽以保留原始未扫弦位置；取消勾选则直接改写音符起止时间"/>
+    <Space attach="left right"/>
+  </Horizontal>
+</Vertical>

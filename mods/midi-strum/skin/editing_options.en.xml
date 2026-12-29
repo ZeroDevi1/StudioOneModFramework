@@ -1,0 +1,8 @@
+<Vertical margin="0" spacing="4" attach="left right">
+  <Horizontal margin="0" spacing="10" attach="left right">
+    <Label title="MIDI Strum Defaults:" width="160"/>
+    <SelectBox name="strumClusterTol" width="185" tooltip="Time window for grouping chord notes (Cubase 16 default: 1/32)"/>
+    <CheckBox name="strumNonDestructive" title="Non-destructive mode (supports lossless re-strum &amp; Reset Strum)" tooltip="Stores strum offsets in native timing slots; uncheck to directly rewrite note start/length"/>
+    <Space attach="left right"/>
+  </Horizontal>
+</Vertical>

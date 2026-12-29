@@ -1,0 +1,542 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SomfSkinFragment>
+  <Resources>
+    <ShapeImage name="SomfStrumToolbarIcon" url="SomfIconStrumToolbar"/>
+  </Resources>
+
+  <Shapes>
+    <!-- Note Editor 顶栏 EditAddIn 工具栏图标（28x28，单色对齐宿主 Q/Scale/Macros 图标，激活蓝底下高对比） -->
+    <Shape name="SomfIconStrumToolbar" size="0,0,28,28">
+      <Rectangle size="4,20,10,3" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Rectangle size="7,15,10,3" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Rectangle size="11,10,10,3" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Rectangle size="15,5,9,3" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Line start="4,17" end="13,7" Pen.color="@Main.LabelColorPrimary" Pen.width="2"/>
+      <Triangle point1="14,4" point2="13,10" point3="9,6" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+    </Shape>
+
+    <!-- 20x20 矢量菜单图标（严格整数坐标，深浅主题自适应） -->
+    <Shape name="SomfIconStrumDialog" size="0,0,20,20">
+      <Rectangle size="2,15,7,2" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Rectangle size="5,11,7,2" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Rectangle size="8,7,7,2" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Rectangle size="11,3,7,2" style="fill" Brush.color="@Main.ActiveColor"/>
+      <Line start="2,13" end="9,4" Pen.color="@Main.ActiveColor" Pen.width="1"/>
+    </Shape>
+
+    <Shape name="SomfIconStrumApply" size="0,0,20,20">
+      <Rectangle size="2,14,8,2" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Rectangle size="5,10,8,2" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Rectangle size="8,6,8,2" style="fill" Brush.color="@Main.ActiveColor"/>
+      <Line start="11,15" end="14,18" Pen.color="@Main.ActiveColor" Pen.width="2"/>
+      <Line start="14,18" end="19,12" Pen.color="@Main.ActiveColor" Pen.width="2"/>
+    </Shape>
+
+    <Shape name="SomfIconStrumDown" size="0,0,20,20">
+      <Rectangle size="2,14,8,2" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Rectangle size="5,9,8,2" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Rectangle size="9,4,8,2" style="fill" Brush.color="@Main.ActiveColor"/>
+      <Line start="16,17" end="16,10" Pen.color="@Main.ActiveColor" Pen.width="2"/>
+      <Triangle point1="16,7" point2="19,11" point3="13,11" style="fill" Brush.color="@Main.ActiveColor"/>
+    </Shape>
+
+    <Shape name="SomfIconStrumUp" size="0,0,20,20">
+      <Rectangle size="9,14,8,2" style="fill" Brush.color="@Main.ActiveColor"/>
+      <Rectangle size="5,9,8,2" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Rectangle size="2,4,8,2" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Line start="16,3" end="16,10" Pen.color="@Main.ActiveColor" Pen.width="2"/>
+      <Triangle point1="16,13" point2="19,9" point3="13,9" style="fill" Brush.color="@Main.ActiveColor"/>
+    </Shape>
+
+    <Shape name="SomfIconStrumAlt" size="0,0,20,20">
+      <Rectangle size="1,14,5,2" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Rectangle size="3,10,5,2" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Rectangle size="5,6,5,2" style="fill" Brush.color="@Main.ActiveColor"/>
+      <Rectangle size="14,14,5,2" style="fill" Brush.color="@Main.ActiveColor"/>
+      <Rectangle size="12,10,5,2" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Rectangle size="10,6,5,2" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+    </Shape>
+
+    <Shape name="SomfIconStrumReset" size="0,0,20,20">
+      <Line start="4,3" end="4,17" Pen.color="@Main.ActiveColor" Pen.width="2"/>
+      <Rectangle size="6,4,11,2" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Rectangle size="6,9,11,2" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Rectangle size="6,14,11,2" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+    </Shape>
+
+    <Shape name="SomfIconStrumFreeze" size="0,0,20,20">
+      <Rectangle size="2,3,16,14" style="stroke" Pen.color="@Main.LabelColorPrimary" Pen.width="1"/>
+      <Rectangle size="4,13,6,2" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Rectangle size="7,9,6,2" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+      <Rectangle size="10,5,6,2" style="fill" Brush.color="@Main.ActiveColor"/>
+    </Shape>
+  </Shapes>
+
+  <Forms>
+    <!-- ================================================================== -->
+    <!-- 1. Note Editor 顶栏可展开扫弦面板（EditAddIn: MusicOnly.AddInPanel） -->
+    <!-- ================================================================== -->
+    <Form name="SomfMidiStrumPanel" title="MIDI Strum" windowstyle="floating" attach="all">
+      <switch controller="$frame" property="isWindow">
+        <case value="1">
+          <View name="SomfMidiStrumPanelDetached" attach="all"/>
+        </case>
+        <default>
+          <View name="SomfMidiStrumPanelInplace" attach="all"/>
+        </default>
+      </switch>
+    </Form>
+
+    <Form name="SomfMidiStrumPanelInplace" attach="all">
+      <Variant name="object://StudioOneModFramework/langZh" attach="all">
+        <View name="SomfMidiStrumPanelInplaceEn" attach="all"/>
+        <View name="SomfMidiStrumPanelInplaceZh" attach="all"/>
+      </Variant>
+    </Form>
+
+    <Form name="SomfMidiStrumPanelDetached" attach="all">
+      <Variant name="object://StudioOneModFramework/langZh" attach="all">
+        <View name="SomfMidiStrumPanelDetachedEn" attach="all"/>
+        <View name="SomfMidiStrumPanelDetachedZh" attach="all"/>
+      </Variant>
+    </Form>
+
+    <!-- 1a. 嵌入式顶栏横条（英文，50px 高度对齐 QuantizePanel / ScalePanel） -->
+    <Form name="SomfMidiStrumPanelInplaceEn" style="skin://hostapp/Shared/PanelBackground" attach="all">
+      <View attach="top bottom" sizelimits="0,50,-1,50"/>
+      <using controller="object://StudioOneModFramework">
+        <Variant name="modEnabled_midi_strum" attach="all">
+          <Horizontal margin="0" spacing="0" attach="all">
+            <Space attach="left right"/>
+            <Label title="MIDI Strum is disabled in Options → Advanced → Editing" height="24" style="skin://hostapp/Engine/PanelGroupLabel" attach="vcenter"/>
+            <Space attach="left right"/>
+          </Horizontal>
+
+          <Horizontal margin="0" spacing="0" attach="all">
+            <Space attach="left right"/>
+            <Horizontal margin="0" spacing="10" height="49" options="hidepriority" attach="vcenter">
+              <!-- Group 1: Note Starts -->
+              <Flexbox data.layoutpriority="-1">
+                <Horizontal margin="0" spacing="1" height="49">
+                  <Vertical margin="0" spacing="1" width="66">
+                    <Toggle name="strumNoteStarts" title="Starts" width="66" height="24" style="skin://hostapp/Shared/PanelButtonT" tooltip="Spread note start positions (Cubase 16 Note Starts)"/>
+                    <Toggle name="strumFixedEnds" title="Fix End" width="66" height="24" style="skin://hostapp/Shared/PanelButtonB" tooltip="Keep original note end positions aligned when strumming starts"/>
+                  </Vertical>
+                  <Vertical margin="0" spacing="1" width="118">
+                    <define param="strumStartStrength" title="Strength">
+                      <View name="skin://hostapp/Shared/MutablePanelSlider" width="118" height="24"/>
+                    </define>
+                    <define param="strumStartSlope" title="Slope">
+                      <View name="skin://hostapp/Shared/MutablePanelSlider" width="118" height="24"/>
+                    </define>
+                  </Vertical>
+                  <Vertical margin="0" spacing="1" width="122">
+                    <define param="strumStartPos" title="Position">
+                      <View name="skin://hostapp/Shared/MutablePanelSlider" width="122" height="24"/>
+                    </define>
+                    <Horizontal margin="0" spacing="1" width="122" height="24">
+                      <Label title="Max" width="42" height="24" style="skin://hostapp/Engine/PanelGroupLabel" options="colorize"/>
+                      <SelectBox name="strumMaxSpread" width="79" height="24" style="skin://hostapp/Shared/PanelSelectBox" tooltip="Max. Spread between two adjacent chord notes"/>
+                    </Horizontal>
+                  </Vertical>
+                </Horizontal>
+                <View name="SomfRoundedCornersMask" flex.inset="0" flex.positiontype="absolute"/>
+              </Flexbox>
+
+              <!-- Group 2: Note Ends & Alternate -->
+              <Flexbox data.layoutpriority="1">
+                <Horizontal margin="0" spacing="1" height="49">
+                  <Vertical margin="0" spacing="1" width="60">
+                    <Toggle name="strumNoteEnds" title="Ends" width="60" height="24" style="skin://hostapp/Shared/PanelButtonT" tooltip="Spread note release / end positions (Cubase 16 Note Ends)"/>
+                    <Toggle name="strumAlternate" title="Alt" width="60" height="24" style="skin://hostapp/Shared/PanelButtonB" tooltip="Alternate downstroke / upstroke across consecutive chords"/>
+                  </Vertical>
+                  <Vertical margin="0" spacing="1" width="114">
+                    <define param="strumEndStrength" title="End Str">
+                      <View name="skin://hostapp/Shared/MutablePanelSlider" width="114" height="24"/>
+                    </define>
+                    <define param="strumEndSlope" title="End Slp">
+                      <View name="skin://hostapp/Shared/MutablePanelSlider" width="114" height="24"/>
+                    </define>
+                  </Vertical>
+                </Horizontal>
+                <View name="SomfRoundedCornersMask" flex.inset="0" flex.positiontype="absolute"/>
+              </Flexbox>
+
+              <!-- Group 3: Expression (Velocity Slope & Micro-Humanize) -->
+              <Flexbox data.layoutpriority="2">
+                <Vertical margin="0" spacing="1" width="114" height="49">
+                  <define param="strumVelSlope" title="Vel Slp">
+                    <View name="skin://hostapp/Shared/MutablePanelSlider" width="114" height="24"/>
+                  </define>
+                  <define param="strumHumanize" title="Jitter">
+                    <View name="skin://hostapp/Shared/MutablePanelSlider" width="114" height="24"/>
+                  </define>
+                </Vertical>
+                <View name="SomfRoundedCornersMask" flex.inset="0" flex.positiontype="absolute"/>
+              </Flexbox>
+
+              <!-- Group 4: Actions -->
+              <Flexbox data.layoutpriority="-1">
+                <Vertical margin="0" spacing="1" width="110" height="49">
+                  <Horizontal margin="0" spacing="1" width="110" height="24">
+                    <Button name="strumBtnDown" title="↓" width="28" height="24" options="immediate" style="skin://hostapp/Shared/PanelButton" tooltip="Quick Downstroke (Low → High)"/>
+                    <Button name="strumBtnUp" title="↑" width="28" height="24" options="immediate" style="skin://hostapp/Shared/PanelButton" tooltip="Quick Upstroke (High → Low)"/>
+                    <Button name="strumBtnReset" title="Reset" width="52" height="24" options="immediate" style="skin://hostapp/Shared/PanelButton" tooltip="Reset Strum (restore pre-strum timing &amp; velocity)"/>
+                  </Horizontal>
+                  <Horizontal margin="0" spacing="1" width="110" height="24">
+                    <Button name="strumBtnApply" title="Apply" width="81" height="24" options="immediate" style="skin://hostapp/Shared/PanelButton" tooltip="Apply current strum settings to selected notes"/>
+                    <Button name="strumBtnDialog" title="..." width="28" height="24" options="immediate" style="skin://hostapp/Shared/PanelButton" tooltip="Open full MIDI Strum settings dialog"/>
+                  </Horizontal>
+                </Vertical>
+                <View name="SomfRoundedCornersMask" flex.inset="0" flex.positiontype="absolute"/>
+              </Flexbox>
+            </Horizontal>
+            <Space attach="left right"/>
+          </Horizontal>
+        </Variant>
+      </using>
+    </Form>
+
+    <!-- 1b. 嵌入式顶栏横条（中文，50px 高度对齐 QuantizePanel / ScalePanel） -->
+    <Form name="SomfMidiStrumPanelInplaceZh" style="skin://hostapp/Shared/PanelBackground" attach="all">
+      <View attach="top bottom" sizelimits="0,50,-1,50"/>
+      <using controller="object://StudioOneModFramework">
+        <Variant name="modEnabled_midi_strum" attach="all">
+          <Horizontal margin="0" spacing="0" attach="all">
+            <Space attach="left right"/>
+            <Label title="MIDI 扫弦模块已在 选项 → 高级 → 编辑 中停用" height="24" style="skin://hostapp/Engine/PanelGroupLabel" attach="vcenter"/>
+            <Space attach="left right"/>
+          </Horizontal>
+
+          <Horizontal margin="0" spacing="0" attach="all">
+            <Space attach="left right"/>
+            <Horizontal margin="0" spacing="10" height="49" options="hidepriority" attach="vcenter">
+              <!-- 分组 1：音符起点 -->
+              <Flexbox data.layoutpriority="-1">
+                <Horizontal margin="0" spacing="1" height="49">
+                  <Vertical margin="0" spacing="1" width="66">
+                    <Toggle name="strumNoteStarts" title="起点" width="66" height="24" style="skin://hostapp/Shared/PanelButtonT" tooltip="开启音符起点扫弦错开（对应 Cubase 16 Note Starts）"/>
+                    <Toggle name="strumFixedEnds" title="固定尾" width="66" height="24" style="skin://hostapp/Shared/PanelButtonB" tooltip="仅扫弦起点时保持各音符尾部对齐原结束位置（Fixed Note Ends）"/>
+                  </Vertical>
+                  <Vertical margin="0" spacing="1" width="118">
+                    <define param="strumStartStrength" title="强度">
+                      <View name="skin://hostapp/Shared/MutablePanelSlider" width="118" height="24"/>
+                    </define>
+                    <define param="strumStartSlope" title="斜率">
+                      <View name="skin://hostapp/Shared/MutablePanelSlider" width="118" height="24"/>
+                    </define>
+                  </Vertical>
+                  <Vertical margin="0" spacing="1" width="122">
+                    <define param="strumStartPos" title="位置">
+                      <View name="skin://hostapp/Shared/MutablePanelSlider" width="122" height="24"/>
+                    </define>
+                    <Horizontal margin="0" spacing="1" width="122" height="24">
+                      <Label title="上限" width="42" height="24" style="skin://hostapp/Engine/PanelGroupLabel" options="colorize"/>
+                      <SelectBox name="strumMaxSpread" width="79" height="24" style="skin://hostapp/Shared/PanelSelectBox" tooltip="相邻两音符的最大允许时间间隔（Max. Spread）"/>
+                    </Horizontal>
+                  </Vertical>
+                </Horizontal>
+                <View name="SomfRoundedCornersMask" flex.inset="0" flex.positiontype="absolute"/>
+              </Flexbox>
+
+              <!-- 分组 2：音符尾部与交替扫弦 -->
+              <Flexbox data.layoutpriority="1">
+                <Horizontal margin="0" spacing="1" height="49">
+                  <Vertical margin="0" spacing="1" width="60">
+                    <Toggle name="strumNoteEnds" title="尾部" width="60" height="24" style="skin://hostapp/Shared/PanelButtonT" tooltip="开启音符尾部释放错开（对应 Cubase 16 Note Ends）"/>
+                    <Toggle name="strumAlternate" title="交替" width="60" height="24" style="skin://hostapp/Shared/PanelButtonB" tooltip="选中多个连续和弦时自动交替下扫与上扫"/>
+                  </Vertical>
+                  <Vertical margin="0" spacing="1" width="114">
+                    <define param="strumEndStrength" title="尾强">
+                      <View name="skin://hostapp/Shared/MutablePanelSlider" width="114" height="24"/>
+                    </define>
+                    <define param="strumEndSlope" title="尾斜">
+                      <View name="skin://hostapp/Shared/MutablePanelSlider" width="114" height="24"/>
+                    </define>
+                  </Vertical>
+                </Horizontal>
+                <View name="SomfRoundedCornersMask" flex.inset="0" flex.positiontype="absolute"/>
+              </Flexbox>
+
+              <!-- 分组 3：表现力（力度斜率与微随机） -->
+              <Flexbox data.layoutpriority="2">
+                <Vertical margin="0" spacing="1" width="114" height="49">
+                  <define param="strumVelSlope" title="力度">
+                    <View name="skin://hostapp/Shared/MutablePanelSlider" width="114" height="24"/>
+                  </define>
+                  <define param="strumHumanize" title="随机">
+                    <View name="skin://hostapp/Shared/MutablePanelSlider" width="114" height="24"/>
+                  </define>
+                </Vertical>
+                <View name="SomfRoundedCornersMask" flex.inset="0" flex.positiontype="absolute"/>
+              </Flexbox>
+
+              <!-- 分组 4：执行与重置 -->
+              <Flexbox data.layoutpriority="-1">
+                <Vertical margin="0" spacing="1" width="110" height="49">
+                  <Horizontal margin="0" spacing="1" width="110" height="24">
+                    <Button name="strumBtnDown" title="↓" width="28" height="24" options="immediate" style="skin://hostapp/Shared/PanelButton" tooltip="快速下扫（低音 → 高音）"/>
+                    <Button name="strumBtnUp" title="↑" width="28" height="24" options="immediate" style="skin://hostapp/Shared/PanelButton" tooltip="快速上扫（高音 → 低音）"/>
+                    <Button name="strumBtnReset" title="重置" width="52" height="24" options="immediate" style="skin://hostapp/Shared/PanelButton" tooltip="重置扫弦（还原扫弦前的时间、长度与力度）"/>
+                  </Horizontal>
+                  <Horizontal margin="0" spacing="1" width="110" height="24">
+                    <Button name="strumBtnApply" title="应用扫弦" width="81" height="24" options="immediate" style="skin://hostapp/Shared/PanelButton" tooltip="按当前面板参数对选中音符执行扫弦"/>
+                    <Button name="strumBtnDialog" title="..." width="28" height="24" options="immediate" style="skin://hostapp/Shared/PanelButton" tooltip="打开完整 MIDI 扫弦设置弹窗"/>
+                  </Horizontal>
+                </Vertical>
+                <View name="SomfRoundedCornersMask" flex.inset="0" flex.positiontype="absolute"/>
+              </Flexbox>
+            </Horizontal>
+            <Space attach="left right"/>
+          </Horizontal>
+        </Variant>
+      </using>
+    </Form>
+
+    <!-- 1c. 拖出悬浮窗口变体（英文 / 中文） -->
+    <Form name="SomfMidiStrumPanelDetachedEn" style="skin://hostapp/Shared/PanelBackground" attach="all">
+      <using controller="object://StudioOneModFramework">
+        <Vertical margin="10" spacing="8" options="unifysizes">
+          <Flexbox>
+            <Vertical margin="0" spacing="1" width="330">
+              <Horizontal margin="0" spacing="1" height="24">
+                <Toggle name="strumNoteStarts" title="Note Starts" width="109" height="24" style="skin://hostapp/Shared/PanelButton"/>
+                <Toggle name="strumFixedEnds" title="Fixed Ends" width="109" height="24" style="skin://hostapp/Shared/PanelButton"/>
+                <SelectBox name="strumMaxSpread" width="110" height="24" style="skin://hostapp/Shared/PanelSelectBox" tooltip="Max. Spread"/>
+              </Horizontal>
+              <Horizontal margin="0" spacing="1" height="24">
+                <define param="strumStartStrength" title="Strength"><View name="skin://hostapp/Shared/MutablePanelSlider" width="109" height="24"/></define>
+                <define param="strumStartSlope" title="Slope"><View name="skin://hostapp/Shared/MutablePanelSlider" width="109" height="24"/></define>
+                <define param="strumStartPos" title="Position"><View name="skin://hostapp/Shared/MutablePanelSlider" width="110" height="24"/></define>
+              </Horizontal>
+            </Vertical>
+            <View name="SomfRoundedCornersMask" flex.inset="0" flex.positiontype="absolute"/>
+          </Flexbox>
+
+          <Flexbox>
+            <Vertical margin="0" spacing="1" width="330">
+              <Horizontal margin="0" spacing="1" height="24">
+                <Toggle name="strumNoteEnds" title="Note Ends" width="109" height="24" style="skin://hostapp/Shared/PanelButton"/>
+                <define param="strumEndStrength" title="End Str"><View name="skin://hostapp/Shared/MutablePanelSlider" width="109" height="24"/></define>
+                <define param="strumEndSlope" title="End Slp"><View name="skin://hostapp/Shared/MutablePanelSlider" width="110" height="24"/></define>
+              </Horizontal>
+              <Horizontal margin="0" spacing="1" height="24">
+                <Toggle name="strumAlternate" title="Alternate" width="109" height="24" style="skin://hostapp/Shared/PanelButton"/>
+                <define param="strumVelSlope" title="Vel Slp"><View name="skin://hostapp/Shared/MutablePanelSlider" width="109" height="24"/></define>
+                <define param="strumHumanize" title="Jitter"><View name="skin://hostapp/Shared/MutablePanelSlider" width="110" height="24"/></define>
+              </Horizontal>
+            </Vertical>
+            <View name="SomfRoundedCornersMask" flex.inset="0" flex.positiontype="absolute"/>
+          </Flexbox>
+
+          <Flexbox>
+            <Horizontal margin="0" spacing="1" width="330" height="24">
+              <Button name="strumBtnDown" title="↓ Down" width="68" height="24" options="immediate" style="skin://hostapp/Shared/PanelButton"/>
+              <Button name="strumBtnUp" title="↑ Up" width="68" height="24" options="immediate" style="skin://hostapp/Shared/PanelButton"/>
+              <Button name="strumBtnReset" title="Reset" width="68" height="24" options="immediate" style="skin://hostapp/Shared/PanelButton"/>
+              <Button name="strumBtnApply" title="Apply Strum" width="123" height="24" options="immediate" style="skin://hostapp/Shared/PanelButton"/>
+            </Horizontal>
+            <View name="SomfRoundedCornersMask" flex.inset="0" flex.positiontype="absolute"/>
+          </Flexbox>
+        </Vertical>
+      </using>
+    </Form>
+
+    <Form name="SomfMidiStrumPanelDetachedZh" style="skin://hostapp/Shared/PanelBackground" attach="all">
+      <using controller="object://StudioOneModFramework">
+        <Vertical margin="10" spacing="8" options="unifysizes">
+          <Flexbox>
+            <Vertical margin="0" spacing="1" width="330">
+              <Horizontal margin="0" spacing="1" height="24">
+                <Toggle name="strumNoteStarts" title="音符起点" width="109" height="24" style="skin://hostapp/Shared/PanelButton"/>
+                <Toggle name="strumFixedEnds" title="固定尾部" width="109" height="24" style="skin://hostapp/Shared/PanelButton"/>
+                <SelectBox name="strumMaxSpread" width="110" height="24" style="skin://hostapp/Shared/PanelSelectBox" tooltip="最大相邻间隔"/>
+              </Horizontal>
+              <Horizontal margin="0" spacing="1" height="24">
+                <define param="strumStartStrength" title="强度"><View name="skin://hostapp/Shared/MutablePanelSlider" width="109" height="24"/></define>
+                <define param="strumStartSlope" title="斜率"><View name="skin://hostapp/Shared/MutablePanelSlider" width="109" height="24"/></define>
+                <define param="strumStartPos" title="位置"><View name="skin://hostapp/Shared/MutablePanelSlider" width="110" height="24"/></define>
+              </Horizontal>
+            </Vertical>
+            <View name="SomfRoundedCornersMask" flex.inset="0" flex.positiontype="absolute"/>
+          </Flexbox>
+
+          <Flexbox>
+            <Vertical margin="0" spacing="1" width="330">
+              <Horizontal margin="0" spacing="1" height="24">
+                <Toggle name="strumNoteEnds" title="音符尾部" width="109" height="24" style="skin://hostapp/Shared/PanelButton"/>
+                <define param="strumEndStrength" title="尾强"><View name="skin://hostapp/Shared/MutablePanelSlider" width="109" height="24"/></define>
+                <define param="strumEndSlope" title="尾斜"><View name="skin://hostapp/Shared/MutablePanelSlider" width="110" height="24"/></define>
+              </Horizontal>
+              <Horizontal margin="0" spacing="1" height="24">
+                <Toggle name="strumAlternate" title="交替扫弦" width="109" height="24" style="skin://hostapp/Shared/PanelButton"/>
+                <define param="strumVelSlope" title="力度"><View name="skin://hostapp/Shared/MutablePanelSlider" width="109" height="24"/></define>
+                <define param="strumHumanize" title="随机"><View name="skin://hostapp/Shared/MutablePanelSlider" width="110" height="24"/></define>
+              </Horizontal>
+            </Vertical>
+            <View name="SomfRoundedCornersMask" flex.inset="0" flex.positiontype="absolute"/>
+          </Flexbox>
+
+          <Flexbox>
+            <Horizontal margin="0" spacing="1" width="330" height="24">
+              <Button name="strumBtnDown" title="↓ 下扫" width="68" height="24" options="immediate" style="skin://hostapp/Shared/PanelButton"/>
+              <Button name="strumBtnUp" title="↑ 上扫" width="68" height="24" options="immediate" style="skin://hostapp/Shared/PanelButton"/>
+              <Button name="strumBtnReset" title="重置" width="68" height="24" options="immediate" style="skin://hostapp/Shared/PanelButton"/>
+              <Button name="strumBtnApply" title="应用扫弦" width="123" height="24" options="immediate" style="skin://hostapp/Shared/PanelButton"/>
+            </Horizontal>
+            <View name="SomfRoundedCornersMask" flex.inset="0" flex.positiontype="absolute"/>
+          </Flexbox>
+        </Vertical>
+      </using>
+    </Form>
+
+    <!-- ================================================================== -->
+    <!-- 2. 原生 MusicEdit 参数弹窗（context.runDialog，对齐宿主内置弹窗规范） -->
+    <!-- ================================================================== -->
+    <Form name="SomfMidiStrumDialogEn" title="MIDI Strum Settings" attach="fitsize">
+      <Vertical margin="0" spacing="6" attach="left right" options="unifysizes">
+        <DialogGroup options="secondary" attach="left right">
+          <Vertical spacing="4" attach="left right" options="unifysizes">
+            <Horizontal margin="0" spacing="16" attach="left right">
+              <CheckBox name="NoteStarts" title="Note Starts" tooltip="Spread note attack / start positions"/>
+              <CheckBox name="FixedNoteEnds" title="Fixed Note Ends" tooltip="Keep note endings at their original positions (active when Note Ends is off)"/>
+              <Space attach="left right"/>
+            </Horizontal>
+            <Horizontal margin="0" spacing="2" attach="left right">
+              <ToolButton name="StartStrength" value="-60" title="↑ -60" width="64" height="18"/>
+              <ToolButton name="StartStrength" value="-35" title="↑ -35" width="64" height="18"/>
+              <ToolButton name="StartStrength" value="0" title="0" width="52" height="18"/>
+              <ToolButton name="StartStrength" value="35" title="↓ +35" width="64" height="18"/>
+              <ToolButton name="StartStrength" value="60" title="↓ +60" width="64" height="18"/>
+            </Horizontal>
+            <Table margin="2" columns="3" attach="left right">
+              <Label title="Strength (-/+)" width="108"/>
+              <Slider name="StartStrength" width="180" attach="vcenter" options="transparent horizontal"/>
+              <EditBox name="StartStrength" width="64" height="20"/>
+
+              <Label title="Slope (-/+)" width="108"/>
+              <Slider name="StartSlope" width="180" attach="vcenter" options="transparent horizontal"/>
+              <EditBox name="StartSlope" width="64" height="20"/>
+
+              <Label title="Position (-/+)" width="108"/>
+              <Slider name="StartPosition" width="180" attach="vcenter" options="transparent horizontal"/>
+              <EditBox name="StartPosition" width="64" height="20"/>
+            </Table>
+            <Horizontal margin="0" spacing="8" attach="left right">
+              <Label title="Max. Spread" width="108"/>
+              <SelectBox name="MaxSpread" width="120" height="20" tooltip="Maximum allowed distance between adjacent chord notes"/>
+              <Space attach="left right"/>
+            </Horizontal>
+          </Vertical>
+        </DialogGroup>
+
+        <DialogGroup options="secondary" attach="left right">
+          <Vertical spacing="4" attach="left right" options="unifysizes">
+            <CheckBox name="NoteEnds" title="Note Ends" tooltip="Spread note release / end positions (positive: lower notes end earlier; negative: higher notes end earlier)"/>
+            <Table margin="2" columns="3" attach="left right">
+              <Label title="End Strength" width="108"/>
+              <Slider name="EndStrength" width="180" attach="vcenter" options="transparent horizontal"/>
+              <EditBox name="EndStrength" width="64" height="20"/>
+
+              <Label title="End Slope" width="108"/>
+              <Slider name="EndSlope" width="180" attach="vcenter" options="transparent horizontal"/>
+              <EditBox name="EndSlope" width="64" height="20"/>
+            </Table>
+          </Vertical>
+        </DialogGroup>
+
+        <DialogGroup options="secondary" attach="left right">
+          <Vertical spacing="4" attach="left right" options="unifysizes">
+            <Horizontal margin="0" spacing="16" attach="left right">
+              <CheckBox name="Alternate" title="Alternate Down / Up" tooltip="Alternate stroke direction across consecutive selected chords"/>
+              <CheckBox name="NonDestructive" title="Non-Destructive" tooltip="Use native timing slots for lossless re-strumming &amp; Reset Strum"/>
+              <Space attach="left right"/>
+            </Horizontal>
+            <Table margin="2" columns="3" attach="left right">
+              <Label title="Velocity Slope" width="108"/>
+              <Slider name="VelSlope" width="180" attach="vcenter" options="transparent horizontal"/>
+              <EditBox name="VelSlope" width="64" height="20"/>
+
+              <Label title="Humanize Jitter" width="108"/>
+              <Slider name="Humanize" width="180" attach="vcenter" options="transparent horizontal"/>
+              <EditBox name="Humanize" width="64" height="20"/>
+            </Table>
+          </Vertical>
+        </DialogGroup>
+      </Vertical>
+    </Form>
+
+    <Form name="SomfMidiStrumDialogZh" title="MIDI 扫弦设置" attach="fitsize">
+      <Vertical margin="0" spacing="6" attach="left right" options="unifysizes">
+        <DialogGroup options="secondary" attach="left right">
+          <Vertical spacing="4" attach="left right" options="unifysizes">
+            <Horizontal margin="0" spacing="16" attach="left right">
+              <CheckBox name="NoteStarts" title="音符起点 (Note Starts)" tooltip="开启后按扫弦方向错开各音符起奏时间"/>
+              <CheckBox name="FixedNoteEnds" title="固定尾部 (Fixed Note Ends)" tooltip="仅扫弦起点时保持音符原结束位置对齐（开启音符尾部时自动关闭）"/>
+              <Space attach="left right"/>
+            </Horizontal>
+            <Horizontal margin="0" spacing="2" attach="left right">
+              <ToolButton name="StartStrength" value="-60" title="↑ -60" width="64" height="18"/>
+              <ToolButton name="StartStrength" value="-35" title="↑ -35" width="64" height="18"/>
+              <ToolButton name="StartStrength" value="0" title="0" width="52" height="18"/>
+              <ToolButton name="StartStrength" value="35" title="↓ +35" width="64" height="18"/>
+              <ToolButton name="StartStrength" value="60" title="↓ +60" width="64" height="18"/>
+            </Horizontal>
+            <Table margin="2" columns="3" attach="left right">
+              <Label title="强度 (+下/-上)" width="108"/>
+              <Slider name="StartStrength" width="180" attach="vcenter" options="transparent horizontal"/>
+              <EditBox name="StartStrength" width="64" height="20"/>
+
+              <Label title="斜率 (+快/-慢)" width="108"/>
+              <Slider name="StartSlope" width="180" attach="vcenter" options="transparent horizontal"/>
+              <EditBox name="StartSlope" width="64" height="20"/>
+
+              <Label title="位置 (+后/-前)" width="108"/>
+              <Slider name="StartPosition" width="180" attach="vcenter" options="transparent horizontal"/>
+              <EditBox name="StartPosition" width="64" height="20"/>
+            </Table>
+            <Horizontal margin="0" spacing="8" attach="left right">
+              <Label title="最大相邻间隔" width="108"/>
+              <SelectBox name="MaxSpread" width="120" height="20" tooltip="限制相邻两音符之间的最大扫弦间隔（Max. Spread）"/>
+              <Space attach="left right"/>
+            </Horizontal>
+          </Vertical>
+        </DialogGroup>
+
+        <DialogGroup options="secondary" attach="left right">
+          <Vertical spacing="4" attach="left right" options="unifysizes">
+            <CheckBox name="NoteEnds" title="音符尾部 (Note Ends)" tooltip="错开各音符释放位置（正值低音先收，负值高音先收）"/>
+            <Table margin="2" columns="3" attach="left right">
+              <Label title="尾部强度" width="108"/>
+              <Slider name="EndStrength" width="180" attach="vcenter" options="transparent horizontal"/>
+              <EditBox name="EndStrength" width="64" height="20"/>
+
+              <Label title="尾部斜率" width="108"/>
+              <Slider name="EndSlope" width="180" attach="vcenter" options="transparent horizontal"/>
+              <EditBox name="EndSlope" width="64" height="20"/>
+            </Table>
+          </Vertical>
+        </DialogGroup>
+
+        <DialogGroup options="secondary" attach="left right">
+          <Vertical spacing="4" attach="left right" options="unifysizes">
+            <Horizontal margin="0" spacing="16" attach="left right">
+              <CheckBox name="Alternate" title="多和弦交替扫弦 (下↔上)" tooltip="同时选中多个和弦时自动交替下扫与上扫"/>
+              <CheckBox name="NonDestructive" title="非破坏模式 (可重置)" tooltip="复用宿主偏移槽：反复重调不累加误差，支持一键 Reset Strum"/>
+              <Space attach="left right"/>
+            </Horizontal>
+            <Table margin="2" columns="3" attach="left right">
+              <Label title="力度斜率 (-/+)" width="108"/>
+              <Slider name="VelSlope" width="180" attach="vcenter" options="transparent horizontal"/>
+              <EditBox name="VelSlope" width="64" height="20"/>
+
+              <Label title="微随机人性化" width="108"/>
+              <Slider name="Humanize" width="180" attach="vcenter" options="transparent horizontal"/>
+              <EditBox name="Humanize" width="64" height="20"/>
+            </Table>
+          </Vertical>
+        </DialogGroup>
+      </Vertical>
+    </Form>
+  </Forms>
+</SomfSkinFragment>
