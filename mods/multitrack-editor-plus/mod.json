@@ -46,13 +46,24 @@
       "commandCategory": "Musical Functions"
     },
     {
+      "classID": "{D4B82E30-6F1A-4C92-8B47-3A19F5E02109}",
+      "name": "Multi-track Plus: Switch to Previous Visible Track",
+      "localizedNameZh": "多轨增强：切换到上一可见轨",
+      "functionName": "createMtPrevVisibleTrackTask",
+      "commandKey": "multitrack-plus:prev-visible-track",
+      "menuGroup": "MusicGlobal",
+      "menuPriority": 9,
+      "icon": "SomfIconMultiTrackPrev",
+      "commandCategory": "Musical Functions"
+    },
+    {
       "classID": "{D4B82E30-6F1A-4C92-8B47-3A19F5E02108}",
       "name": "Multi-track Plus: Switch to Next Visible Track",
       "localizedNameZh": "多轨增强：切换到下一可见轨",
       "functionName": "createMtNextVisibleTrackTask",
       "commandKey": "multitrack-plus:next-visible-track",
       "menuGroup": "MusicGlobal",
-      "menuPriority": 9,
+      "menuPriority": 10,
       "icon": "SomfIconMultiTrackNext",
       "commandCategory": "Musical Functions"
     },
@@ -63,7 +74,7 @@
       "functionName": "createMtCycleOpacityTask",
       "commandKey": "multitrack-plus:cycle-opacity",
       "menuGroup": "MusicGlobal",
-      "menuPriority": 10,
+      "menuPriority": 11,
       "icon": "SomfIconMultiTrackOpacity",
       "commandCategory": "Musical Functions"
     },
@@ -74,7 +85,7 @@
       "functionName": "createMtToggleGhostTask",
       "commandKey": "multitrack-plus:toggle-ghost",
       "menuGroup": "MusicGlobal",
-      "menuPriority": 11,
+      "menuPriority": 12,
       "icon": "SomfIconMultiTrackGhost",
       "commandCategory": "Musical Functions"
     },
@@ -85,7 +96,7 @@
       "functionName": "createMtSelectTopVoiceTask",
       "commandKey": "multitrack-plus:select-top-voice",
       "menuGroup": "MusicGlobal",
-      "menuPriority": 12,
+      "menuPriority": 13,
       "icon": "SomfIconMultiTrackSelectTop",
       "commandCategory": "Musical Functions"
     },
@@ -96,7 +107,7 @@
       "functionName": "createMtSelectBassVoiceTask",
       "commandKey": "multitrack-plus:select-bass-voice",
       "menuGroup": "MusicGlobal",
-      "menuPriority": 13,
+      "menuPriority": 14,
       "icon": "SomfIconMultiTrackSelectBot",
       "commandCategory": "Musical Functions"
     },
@@ -107,7 +118,7 @@
       "functionName": "createMtSelectActiveOnlyTask",
       "commandKey": "multitrack-plus:select-active-only",
       "menuGroup": "MusicGlobal",
-      "menuPriority": 14,
+      "menuPriority": 15,
       "icon": "SomfIconMultiTrackFilter",
       "commandCategory": "Musical Functions"
     }

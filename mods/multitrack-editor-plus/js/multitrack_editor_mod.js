@@ -1,7 +1,7 @@
 (function () {
     // ========================================================================
     // Multi-track Editor Plus — Cubase 风格多轨编辑增强 Mod
-    // 1. Cubase 式「仅编辑当前轨 / 允许编辑多轨」一键切换、独编选中音符轨、切下一可见轨
+    // 1. Cubase 式「仅编辑当前轨 / 允许编辑多轨」一键切换、独编选中音符轨、上下切换可见轨
     //    （基于宿主原生 TrackList.getTrack(i) + MusicEditorModel.multiTrackEditor 的
     //      isVisibleTrack / isEditTrack / editTrack(track, bool) / showTrack(track, bool)）
     // 2. 背景音符透明度 / 降饱和鬼影淡灰 / 隐藏背景力度条（Native Chainable Hook 联动）
@@ -116,8 +116,28 @@
         if (!a || !b) return false;
         if (a === b) return true;
         try {
-            if (a.uid !== undefined && b.uid !== undefined && a.uid === b.uid) return true;
+            // 宿主原生 Track / MediaTrack 的唯一标识属性为 trackID（字符串）
+            if (a.trackID !== undefined && a.trackID !== null && a.trackID !== "" &&
+                b.trackID !== undefined && b.trackID !== null && b.trackID !== "" &&
+                a.trackID === b.trackID) {
+                return true;
+            }
+        } catch (e0) {}
+        try {
+            if (a.uid !== undefined && a.uid !== null && a.uid !== "" &&
+                b.uid !== undefined && b.uid !== null && b.uid !== "" &&
+                a.uid === b.uid) {
+                return true;
+            }
         } catch (e) {}
+        try {
+            if (typeof a.trackIndex === "number" && typeof b.trackIndex === "number" &&
+                a.trackIndex >= 0 && a.trackIndex === b.trackIndex &&
+                a.mediaType === b.mediaType &&
+                typeof a.name === "string" && typeof b.name === "string" && a.name === b.name) {
+                return true;
+            }
+        } catch (e1) {}
         try {
             if (typeof a.name === "string" && typeof b.name === "string" && a.name === b.name &&
                 a.mediaType === b.mediaType && a.channel && b.channel && a.channel === b.channel) {
@@ -127,22 +147,22 @@
         return false;
     }
 
+    function pushUniqueTrack(list, track) {
+        if (!list || !track) return false;
+        for (var i = 0; i < list.length; i++) {
+            if (sameTrack(list[i], track)) return false;
+        }
+        list.push(track);
+        return true;
+    }
+
     function mergeUniqueTracks(lists) {
         var out = [];
         for (var i = 0; i < lists.length; i++) {
             var arr = lists[i];
             if (!arr) continue;
             for (var j = 0; j < arr.length; j++) {
-                var t = arr[j];
-                if (!t) continue;
-                var exists = false;
-                for (var k = 0; k < out.length; k++) {
-                    if (sameTrack(out[k], t)) {
-                        exists = true;
-                        break;
-                    }
-                }
-                if (!exists) out.push(t);
+                pushUniqueTrack(out, arr[j]);
             }
         }
         return out;
@@ -156,7 +176,32 @@
         return "";
     }
 
-    function scanTracks(context, mt) {
+    function extractTrackFromRegion(region) {
+        if (!region) return [];
+        var hops = [];
+        try {
+            if (typeof region.getTrack === "function") {
+                var direct = region.getTrack();
+                if (direct) hops.push(direct);
+            }
+        } catch (e0) {}
+        try { if (region.track) hops.push(region.track); } catch (e1) {}
+        try { if (region.parent) hops.push(region.parent); } catch (e2) {}
+        try { if (region.parentLayer) hops.push(region.parentLayer); } catch (e3) {}
+        try {
+            if (region.parent && typeof region.parent.getTrack === "function") {
+                var pt = region.parent.getTrack();
+                if (pt) hops.push(pt);
+            }
+        } catch (e4) {}
+        try { if (region.parent && region.parent.parent) hops.push(region.parent.parent); } catch (e5) {}
+        try { if (region.parent && region.parent.track) hops.push(region.parent.track); } catch (e6) {}
+        try { if (region.parentLayer && region.parentLayer.parent) hops.push(region.parentLayer.parent); } catch (e7) {}
+        try { if (region.parentLayer && region.parentLayer.track) hops.push(region.parentLayer.track); } catch (e8) {}
+        return hops;
+    }
+
+    function scanTracks(context, mt, extraCandidates) {
         var result = {
             trackList: null,
             musicTracks: [],
@@ -166,15 +211,15 @@
         };
         var tl = findMainTrackList(context);
         result.trackList = tl;
-        if (!tl || !mt) return result;
+        if (!mt) return result;
 
-        var total = 0;
-        try { total = tl.numTracks; } catch (e) { total = 0; }
-
-        for (var i = 0; i < total; i++) {
-            var t = null;
-            try { t = tl.getTrack(i); } catch (e1) { continue; }
-            if (!t) continue;
+        // 宿主 TrackList.numTracks / getTrack(i) 按扁平 TrackListItem 行遍历：
+        // 当某轨展开了自动化包络或分层时，每个子行都会返回同一个所属 Track 对象。
+        // 必须按轨道身份严格去重，否则单轨独编态会因 editTracks 重复计数而被误判为多轨态。
+        var seen = [];
+        function considerTrack(t) {
+            if (!t) return;
+            if (!pushUniqueTrack(seen, t)) return;
 
             var isVis = false;
             var isEd = false;
@@ -188,6 +233,51 @@
             if (isEd) result.editTracks.push(t);
             if (isVis && !isEd) result.bgTracks.push(t);
         }
+
+        if (tl) {
+            var total = 0;
+            try { total = tl.numTracks; } catch (e) { total = 0; }
+            for (var i = 0; i < total; i++) {
+                var t = null;
+                try { t = tl.getTrack(i); } catch (e1) { continue; }
+                considerTrack(t);
+            }
+        }
+
+        // 兜底补充：若活动轨/已可见轨位于折叠文件夹内，仍可从焦点轨、活动片段与候选列表拾取
+        try {
+            if (typeof mt.getFocusTrack === "function") {
+                considerTrack(mt.getFocusTrack());
+            }
+        } catch (e5) {}
+
+        if (context && context.activeRegion) {
+            var actHops = extractTrackFromRegion(context.activeRegion);
+            for (var ah = 0; ah < actHops.length; ah++) {
+                var cand = actHops[ah];
+                try {
+                    if ((typeof mt.isVisibleTrack === "function" && mt.isVisibleTrack(cand)) ||
+                        (typeof mt.isEditTrack === "function" && mt.isEditTrack(cand))) {
+                        considerTrack(cand);
+                        break;
+                    }
+                } catch (e6) {}
+            }
+        }
+
+        if (extraCandidates && extraCandidates.length > 0) {
+            for (var ex = 0; ex < extraCandidates.length; ex++) {
+                var c = extraCandidates[ex];
+                if (!c) continue;
+                try {
+                    if ((typeof mt.isVisibleTrack === "function" && mt.isVisibleTrack(c)) ||
+                        (typeof mt.isEditTrack === "function" && mt.isEditTrack(c))) {
+                        considerTrack(c);
+                    }
+                } catch (e7) {}
+            }
+        }
+
         return result;
     }
 
@@ -211,15 +301,7 @@
 
     function resolveTrackFromRegion(region, mt, pool) {
         if (!region) return null;
-        var hops = [];
-        try { if (region.track) hops.push(region.track); } catch (e) {}
-        try { if (region.parent) hops.push(region.parent); } catch (e) {}
-        try { if (region.parentLayer) hops.push(region.parentLayer); } catch (e) {}
-        try { if (region.parent && region.parent.parent) hops.push(region.parent.parent); } catch (e) {}
-        try { if (region.parent && region.parent.track) hops.push(region.parent.track); } catch (e) {}
-        try { if (region.parentLayer && region.parentLayer.parent) hops.push(region.parentLayer.parent); } catch (e) {}
-        try { if (region.parentLayer && region.parentLayer.track) hops.push(region.parentLayer.track); } catch (e) {}
-
+        var hops = extractTrackFromRegion(region);
         for (var i = 0; i < hops.length; i++) {
             var matched = matchTrackInPool(hops[i], pool, mt);
             if (matched) return matched;
@@ -229,37 +311,51 @@
 
     function resolveSelectedNoteTrack(context, mt, scan) {
         var pool = mergeUniqueTracks([scan.editTracks, scan.visibleTracks, scan.musicTracks]);
+        var focusTrack = null;
+        try {
+            if (mt && typeof mt.getFocusTrack === "function") {
+                var rawFocus = mt.getFocusTrack();
+                if (rawFocus) focusTrack = matchTrackInPool(rawFocus, pool, mt) || rawFocus;
+            }
+        } catch (e0) {}
+
+        var firstNote = null;
+        var firstSelectedTrack = null;
         try {
             if (context && context.iterator) {
                 var it = context.iterator;
                 if (typeof it.first === "function") it.first();
-                var firstNote = null;
                 while (!it.done()) {
                     var ev = it.next();
                     if (!ev) continue;
                     if (!firstNote) firstNote = ev;
                     if (ev.selected) {
                         var tSel = resolveTrackFromRegion(ev.region || ev.parent, mt, pool);
-                        if (tSel) return tSel;
+                        if (tSel) {
+                            // 若跨多轨同时选中了音符，优先锁定当前焦点轨
+                            if (focusTrack && sameTrack(tSel, focusTrack)) {
+                                return tSel;
+                            }
+                            if (!firstSelectedTrack) {
+                                firstSelectedTrack = tSel;
+                            }
+                        }
                     }
-                }
-                if (firstNote) {
-                    var tFirst = resolveTrackFromRegion(firstNote.region || firstNote.parent, mt, pool);
-                    if (tFirst) return tFirst;
                 }
             }
         } catch (e) {}
+
+        if (firstSelectedTrack) return firstSelectedTrack;
+        if (focusTrack) return focusTrack;
 
         if (context && context.activeRegion) {
             var tAct = resolveTrackFromRegion(context.activeRegion, mt, pool);
             if (tAct) return tAct;
         }
-        try {
-            if (mt && typeof mt.getFocusTrack === "function") {
-                var f = mt.getFocusTrack();
-                if (f) return matchTrackInPool(f, pool, mt) || f;
-            }
-        } catch (e2) {}
+        if (firstNote) {
+            var tFirst = resolveTrackFromRegion(firstNote.region || firstNote.parent, mt, pool);
+            if (tFirst) return tFirst;
+        }
         return scan.editTracks.length > 0 ? scan.editTracks[0] : (scan.visibleTracks.length > 0 ? scan.visibleTracks[0] : null);
     }
 
@@ -310,15 +406,15 @@
             setStatus(svc, zh ? "请先打开音符编辑器（钢琴卷帘）" : "Open Note Editor first");
             return;
         }
-        var scan = scanTracks(context, mt);
-        if (!scan.trackList) {
+        var store = (svc && svc.modStore && svc.modStore.multitrack) ? svc.modStore.multitrack : {};
+        var savedTracks = store.lastMultiTracks || [];
+        var scan = scanTracks(context, mt, savedTracks);
+        if (!scan.trackList && scan.visibleTracks.length === 0 && scan.editTracks.length === 0) {
             SomfRuntime.log("[MultiTrackPlus] TrackList not found.");
             setStatus(svc, zh ? "未获取到工程轨道列表" : "TrackList unavailable");
             return;
         }
 
-        var store = (svc && svc.modStore && svc.modStore.multitrack) ? svc.modStore.multitrack : {};
-        var savedTracks = store.lastMultiTracks || [];
         var allVisible = mergeUniqueTracks([scan.visibleTracks, scan.editTracks]);
 
         if (scan.editTracks.length > 1) {
@@ -336,14 +432,27 @@
                 : ("Active Only: " + (tName || "Locked")));
         } else {
             // 单轨独编态 -> 恢复「允许编辑多轨」
-            var toEnable = mergeUniqueTracks([allVisible, savedTracks]);
+            var toEnable = allVisible.slice();
+            if (toEnable.length <= 1 && savedTracks.length > 0) {
+                var validSaved = [];
+                for (var s = 0; s < savedTracks.length; s++) {
+                    var matched = matchTrackInPool(savedTracks[s], scan.musicTracks, mt);
+                    if (matched) pushUniqueTrack(validSaved, matched);
+                }
+                toEnable = mergeUniqueTracks([toEnable, validSaved]);
+            }
             if (toEnable.length <= 1) {
                 setStatus(svc, zh ? "请先在左侧轨表点亮 2 条以上可见轨" : "Show 2+ tracks in Track List first");
                 return;
             }
+            var curFocus = null;
+            try { if (typeof mt.getFocusTrack === "function") curFocus = mt.getFocusTrack(); } catch (e0) {}
             for (var i = 0; i < toEnable.length; i++) {
                 ensureTrackVisible(mt, toEnable[i]);
                 setTrackEditable(mt, toEnable[i], true);
+            }
+            if (curFocus) {
+                try { if (typeof mt.setFocusTrack === "function") mt.setFocusTrack(curFocus); } catch (e1) {}
             }
             setStatus(svc, zh
                 ? ("允许编辑多轨（共 " + toEnable.length + " 轨可编辑）")
@@ -359,8 +468,9 @@
             setStatus(svc, zh ? "请先打开音符编辑器" : "Open Note Editor first");
             return;
         }
-        var scan = scanTracks(context, mt);
-        if (!scan.trackList) {
+        var store = (svc && svc.modStore && svc.modStore.multitrack) ? svc.modStore.multitrack : {};
+        var scan = scanTracks(context, mt, store.lastMultiTracks);
+        if (!scan.trackList && scan.visibleTracks.length === 0 && scan.editTracks.length === 0) {
             setStatus(svc, zh ? "未获取到工程轨道列表" : "TrackList unavailable");
             return;
         }
@@ -380,15 +490,16 @@
             : ("Isolated: " + (tName || "Locked")));
     }
 
-    // 在全部可见轨间快速轮切当前编辑轨
-    function runSwitchNextVisibleTrack(svc, context) {
+    // 在全部可见轨间快速上下轮切当前编辑轨（delta = -1 上一轨 / +1 下一轨）
+    function runSwitchVisibleTrack(svc, context, delta) {
         var zh = SomfRuntime.isZh();
         var mt = findMultiTrackSelector(context);
         if (!mt) {
             setStatus(svc, zh ? "请先打开音符编辑器" : "Open Note Editor first");
             return;
         }
-        var scan = scanTracks(context, mt);
+        var store = (svc && svc.modStore && svc.modStore.multitrack) ? svc.modStore.multitrack : {};
+        var scan = scanTracks(context, mt, store.lastMultiTracks);
         var allVisible = mergeUniqueTracks([scan.visibleTracks, scan.editTracks]);
         if (allVisible.length <= 1) {
             setStatus(svc, zh ? "仅 1 条可见轨，请在轨表勾选更多轨道" : "Need 2+ visible tracks");
@@ -397,6 +508,9 @@
 
         var curFocus = null;
         try { if (typeof mt.getFocusTrack === "function") curFocus = mt.getFocusTrack(); } catch (e) {}
+        if (!curFocus && scan.editTracks.length > 0) {
+            curFocus = scan.editTracks[0];
+        }
         var curIdx = -1;
         for (var i = 0; i < allVisible.length; i++) {
             if (sameTrack(allVisible[i], curFocus)) {
@@ -404,21 +518,34 @@
                 break;
             }
         }
-        var nextIdx = (curIdx + 1) % allVisible.length;
-        var nextTrack = allVisible[nextIdx];
+
+        var step = (delta < 0) ? -1 : 1;
+        var count = allVisible.length;
+        var targetIdx = (curIdx >= 0)
+            ? ((curIdx + step) % count + count) % count
+            : (step < 0 ? (count - 1) : 0);
+        var targetTrack = allVisible[targetIdx];
 
         if (scan.editTracks.length <= 1) {
-            isolateSingleTrack(mt, nextTrack, allVisible);
+            isolateSingleTrack(mt, targetTrack, allVisible);
         } else {
-            ensureTrackVisible(mt, nextTrack);
-            setTrackEditable(mt, nextTrack, true);
-            try { if (typeof mt.setFocusTrack === "function") mt.setFocusTrack(nextTrack); } catch (e2) {}
+            ensureTrackVisible(mt, targetTrack);
+            setTrackEditable(mt, targetTrack, true);
+            try { if (typeof mt.setFocusTrack === "function") mt.setFocusTrack(targetTrack); } catch (e2) {}
         }
 
-        var tName = trackDisplayName(nextTrack);
+        var tName = trackDisplayName(targetTrack);
         setStatus(svc, zh
-            ? ("当前轨: " + (tName || ("#" + (nextIdx + 1))))
-            : ("Active: " + (tName || ("#" + (nextIdx + 1)))));
+            ? ("当前轨: " + (tName || ("#" + (targetIdx + 1))))
+            : ("Active: " + (tName || ("#" + (targetIdx + 1)))));
+    }
+
+    function runSwitchNextVisibleTrack(svc, context) {
+        runSwitchVisibleTrack(svc, context, 1);
+    }
+
+    function runSwitchPrevVisibleTrack(svc, context) {
+        runSwitchVisibleTrack(svc, context, -1);
     }
 
     // ------------------------------------------------------------------------
@@ -548,6 +675,7 @@
         filterActiveRegionEvents: filterActiveRegionEvents,
         runToggleEditActiveOnly: runToggleEditActiveOnly,
         runIsolateSelectedTrack: runIsolateSelectedTrack,
+        runSwitchPrevVisibleTrack: runSwitchPrevVisibleTrack,
         runSwitchNextVisibleTrack: runSwitchNextVisibleTrack
     };
 
@@ -640,6 +768,11 @@
             "multitrack-plus:isolate-selected-track": function (svc, context) {
                 if (!guardEnabled(svc)) return;
                 runIsolateSelectedTrack(svc, context);
+            },
+
+            "multitrack-plus:prev-visible-track": function (svc, context) {
+                if (!guardEnabled(svc)) return;
+                runSwitchPrevVisibleTrack(svc, context);
             },
 
             "multitrack-plus:next-visible-track": function (svc, context) {

@@ -191,6 +191,12 @@
       <Ellipse size="4,4,12,12" style="stroke" Pen.color="@Main.LabelColorPrimary" Pen.width="2"/>
       <Ellipse size="8,8,4,4" style="fill" Brush.color="@Main.ActiveColor"/>
     </Shape>
+    <Shape name="SomfIconMultiTrackPrev" size="0,0,20,20">
+      <Rectangle size="2,4,9,4" style="fill" Brush.color="@Main.ActiveColor"/>
+      <Rectangle size="2,13,9,3" style="stroke" Pen.color="@Main.LabelColorSecondary" Pen.width="1"/>
+      <Line start="15,7" end="15,16" Pen.color="@Main.LabelColorPrimary" Pen.width="2"/>
+      <Triangle point1="15,3" point2="19,8" point3="11,8" style="fill" Brush.color="@Main.LabelColorPrimary"/>
+    </Shape>
     <Shape name="SomfIconMultiTrackNext" size="0,0,20,20">
       <Rectangle size="2,4,9,3" style="stroke" Pen.color="@Main.LabelColorSecondary" Pen.width="1"/>
       <Rectangle size="2,12,9,4" style="fill" Brush.color="@Main.ActiveColor"/>

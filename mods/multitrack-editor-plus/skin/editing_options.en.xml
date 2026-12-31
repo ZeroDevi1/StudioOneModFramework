@@ -2,6 +2,6 @@
   <Label title="Multi-track Background Notes:" width="175"/>
   <SelectBox name="mtBgOpacity" width="135" tooltip="Opacity of background / inactive track notes in Multi-track Note Editor"/>
   <SelectBox name="mtBgColorMode" width="115" tooltip="Background note tint: Track Color, Soft Muted, or Ghost Gray"/>
-  <CheckBox name="mtHideBgVel" title="Hide Bg Velocity Bars" tooltip="Hide velocity bars inside background track notes"/>
+  <CheckBox name="mtHideBgVel" title="Hide Bg Velocity Bars" tooltip="Hide velocity bars inside background track notes and the bottom velocity lane"/>
   <Space attach="left right"/>
 </Horizontal>

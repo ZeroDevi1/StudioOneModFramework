@@ -2,6 +2,6 @@
   <Label title="多轨编辑背景音符外观:" width="160"/>
   <SelectBox name="mtBgOpacity" width="135" tooltip="调节多轨编辑中非当前轨背景音符的透明度"/>
   <SelectBox name="mtBgColorMode" width="110" tooltip="背景音符着色：保持轨色 / 柔和降饱和 / 鬼影淡灰"/>
-  <CheckBox name="mtHideBgVel" title="隐藏背景力度条" tooltip="隐藏背景参考轨音符内部的力度条"/>
+  <CheckBox name="mtHideBgVel" title="隐藏背景力度条" tooltip="隐藏背景参考轨音符内部与底部力度泳道中的力度条"/>
   <Space attach="left right"/>
 </Horizontal>
