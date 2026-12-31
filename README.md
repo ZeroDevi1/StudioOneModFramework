@@ -12,7 +12,8 @@
 ┌────────────────────────────────────────────────────────────────────┐
 │                       功能模块 Mods (mods/)                         │
 │  scale-assistant · chord-assistant · harmony-assistant-pro         │
-│  multitrack-editor-plus · light-piano-roll · auto-pin · transport  │
+│  midi-strum · multitrack-editor-plus · smooth-render               │
+│  light-piano-roll · auto-pin · transport-plus                      │
 └─────────────────────────────────⇅──────────────────────────────────┘
 ┌────────────────────────────────────────────────────────────────────┐
 │                  Mod SDK / Framework (framework/)                  │
@@ -34,15 +35,17 @@
 
 ---
 
-## 内置 7 大独立 Mod
+## 内置 9 大独立 Mod
 
 | Mod ID | 功能简介 | 核心能力 |
 | --- | --- | --- |
 | `scale-assistant` | **音阶助理** | 保持 `Snap to Scale = Off` 自由输入；网格与琴键跟随参考调式（宿主调式 / 锁定独立音阶 / 跟随和弦轨）、独立主音标记、白/黑键首调音级（`1–7` / `I–VII`）、调外音暖红警示色 |
 | `chord-assistant` | **和弦助手 & 色彩和声工作台** | 无缝融合进宿主原生 `600×400` 和弦选择器（编辑 / 24 行色块列表 / 4 层同心弧邻近雷达 / 360° 双环五度圈 / 华萃康《色彩和声》工作台），点击推算音阶通过跨 Mod 事件一键锁定钢琴卷帘 |
 | `harmony-assistant-pro` | **和声助手 Pro** | 14 项原生 Undo/Redo 快捷键与「和弦」动作菜单命令：和弦上下转位、还原原位、Drop 2 / Drop 3 / Drop 2&4、密集/开放排列、自动声部进行、5 种 R&B/Jazz 声部排列、避让友好张力音推荐、斜杠低音（Slash）与低音八度加倍 |
-| `multitrack-editor-plus` | **多轨编辑增强** | 轨表顶栏原生纯图标快捷开关与快捷键：Cubase 式一键切换「仅编辑当前轨 / 允许编辑多轨」、独编选中音符所在轨、切至下一可见轨、背景音符透明度（15%–100%）与柔和降饱和/鬼影灰色彩、隐藏背景力度条、跨轨选中最高/最低声部 |
-| `light-piano-roll` | **浅色钢琴卷帘** | 位于「选项 → 常规 → 外观」，提供 **默认深色 / Cubase 浅灰 / 护眼暖灰 / 高对比浅色** 四档预置，同步切换深炭黑播放线，并与 `scale-assistant` 通过 `HookPolicy::Chainable` 零冲突叠加 |
+| `midi-strum` | **MIDI 扫弦** | Cubase 16 风格非破坏式 MIDI 扫弦弹窗与快速命令（下扫/上扫/交替扫弦/重置/固化），支持起始/结尾张力、斜率曲线、力度斜坡与微人性化 |
+| `multitrack-editor-plus` | **多轨编辑增强** | 动作菜单与快捷键：Cubase 式一键切换「仅编辑当前轨 / 允许编辑多轨」（兼容展开自动化包络轨）、独编选中音符所在轨、切至上/下一可见轨、背景音符透明度（15%–100%）与柔和降饱和/鬼影灰色彩、隐藏背景力度条（含底部力度泳道）、跨轨选中最高/最低声部 |
+| `light-piano-roll` | **浅色钢琴卷帘** | 位于「选项 → 常规 → 外观」，提供 **默认深色 / Cubase 浅灰 / 护眼暖灰 / 高对比浅色** 四档预置，同步切换深炭黑/浅色自适应播放线，并与 `scale-assistant` 通过 `HookPolicy::Chainable` 零冲突叠加 |
+| `smooth-render` | **平滑渲染优化** | 位于「选项 → 高级 → 编辑」，基于 DWM VBlank 硬件帧步调同步、主线程占空比感知自适应分频与小数 DPI 滚动优化，显著提升高刷屏播放与拖拽缩放流畅度 |
 | `auto-pin` | **插件自动图钉** | 位于「选项 → 高级 → 编辑」，顺应原生 `cclgui` `PopupFrameItem::setPinned` 机制，支持 **关闭 / 仅乐器 / 乐器与效果器** 三档默认独立窗口（自动跳过工程恢复与选轨切窗） |
 | `transport-plus` | **走带增强** | 停止状态调整工程 BPM 时按音乐拍子（Bar.Beat）自动锚定并保持播放线所在小节位置（播放中不干预防跳音） |
 
@@ -62,7 +65,7 @@
 - `framework/native/`：C++20 Mod Framework SDK 核心（`include/somf/`、`src/`）与 vendored `third_party/minhook/`
 - `framework/js/runtime.js`：CCL JavaScript Mod Runtime（统一服务对象、配置迁移、中英 UI 检测、跨 Mod 事件总线）
 - `framework/skin/shells.xml`：宿主共享面板原生外壳与插槽注册表
-- `mods/`：7 个独立自治的内置 Mod（每个 Mod 含 `mod.json`、`native/`、`js/`、`skin/`）
+- `mods/`：9 个独立自治的内置 Mod（每个 Mod 含 `mod.json`、`native/`、`js/`、`skin/`）
 - `tools/`：`skin_composer.py` 与 `mod_builder.py`
 - `build.py`：一键自动发现 Mod、编译 MSVC x64 DLL、合成 Skin/JS 并打包 Release ZIP
 - `scripts/install.ps1` / `scripts/uninstall.ps1`：一键安装（自动清理旧版 `fenderscaleassistant.scaleassistant` 冲突并迁移配置）与卸载
@@ -92,7 +95,7 @@
 
 ```powershell
 # 1. 编译原生 DLL、合成全部启用 Mod 的 JS / Skin 并生成 Release ZIP
-python .\build.py --release-zip v1.1.0
+python .\build.py --release-zip v1.2.0
 
 # 也可仅选择部分 Mod 打包，例如：
 # python .\build.py --mods scale-assistant light-piano-roll

@@ -2,7 +2,7 @@
 <MetaInformation>
   <Attribute id="Package:ID" value="studioonemodframework.core"/>
   <Attribute id="Package:Name" value="Studio One Mod Framework Scripts"/>
-  <Attribute id="Package:Version" value="1.1.0"/>
+  <Attribute id="Package:Version" value="1.2.0"/>
   <Attribute id="Package:Vendor" value="StudioOneModFramework"/>
   <Attribute id="Package:SkinFile" value="skin/"/>
 </MetaInformation>
